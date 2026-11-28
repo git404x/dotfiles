@@ -38,7 +38,6 @@
       ntfs3g
       os-prober
       htop
-      btop
       killall
 
       # dev
@@ -48,13 +47,11 @@
       glab
       lazygit
       vscodium
-      neovim
-      neovide
 
       # terminal
+      alacritty
       tmux
       yazi
-      foot
 
       # utilities
       yt-dlp

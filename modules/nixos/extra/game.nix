@@ -155,7 +155,6 @@ in
   environment.systemPackages = with pkgs; [
     goldberg-emu
     heroic
-    gamerun
     bin.mc-bak
     mcrcon
     packwiz
