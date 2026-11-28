@@ -9,6 +9,7 @@
   home.packages = with pkgs; [
     # core tools
     neovim
+    neovide
     fd
     gcc
     gnumake

@@ -34,13 +34,9 @@ let
     fetch = "nitch";
     neofetch = "nitch";
 
-    # misc
-    top = "htop";
-    htop = "btop";
-
     # nix related
     nix-switch = "nh os switch";
-    nix-switch-impure = "nh os switch --show-trace --impure --option --eval-cache false";
+    nix-switch-impure = "nh os switch --show-trace --impure --option eval-cache false";
     home-switch = "nh home switch";
     nix-clean = "nh clean all";
   };
@@ -149,12 +145,10 @@ in
   };
 
   home.packages = with pkgs; [
-    nh
     nvd
     nix-output-monitor
     nitch
     onefetch
-    fzf
     ripgrep
     fd
     duf

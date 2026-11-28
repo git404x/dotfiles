@@ -59,10 +59,10 @@ in
       bind -r l select-pane -R
 
       # resize
-      bind -r j resize-pane -D 4
-      bind -r k resize-pane -U 4
-      bind -r l resize-pane -R 4
-      bind -r h resize-pane -L 4
+      bind -r J resize-pane -D 4
+      bind -r K resize-pane -U 4
+      bind -r L resize-pane -R 4
+      bind -r H resize-pane -L 4
       bind -r m resize-pane -Z
 
       # window navigate

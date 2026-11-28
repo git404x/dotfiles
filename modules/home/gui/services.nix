@@ -11,6 +11,5 @@
     networkmanagerapplet
     playerctl
     wl-clipboard
-    cliphist
   ];
 }

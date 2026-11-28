@@ -45,7 +45,7 @@ in
 
       onStart = [
         "start-polkit-agent"
-        "dunst & avizo-service & nm-applet --indicator &"
+        "avizo-service & nm-applet --indicator &"
       ];
 
       monitor = {
@@ -226,14 +226,14 @@ in
 
         # Focus
         [ "mainMod" "Tab" "window.cycle_next()" ]
-        [ "mainMod" "h" "window.move({ direction = 'l' })" ]
-        [ "mainMod" "j" "window.move({ direction = 'd' })" ]
-        [ "mainMod" "k" "window.move({ direction = 'u' })" ]
-        [ "mainMod" "l" "window.move({ direction = 'r' })" ]
-        [ "mainMod" "left" "window.move({ direction = 'l' })" ]
-        [ "mainMod" "down" "window.move({ direction = 'd' })" ]
-        [ "mainMod" "up" "window.move({ direction = 'u' })" ]
-        [ "mainMod" "right" "window.move({ direction = 'r' })" ]
+        [ "mainMod" "h" "focus({ direction = 'left' })" ]
+        [ "mainMod" "j" "focus({ direction = 'down' })" ]
+        [ "mainMod" "k" "focus({ direction = 'up' })" ]
+        [ "mainMod" "l" "focus({ direction = 'right' })" ]
+        [ "mainMod" "left" "focus({ direction = 'left' })" ]
+        [ "mainMod" "down" "focus({ direction = 'down' })" ]
+        [ "mainMod" "up" "focus({ direction = 'up' })" ]
+        [ "mainMod" "right" "focus({ direction = 'right' })" ]
 
         # Move Window
         [ "shiftMod" "h" "window.move({ direction = 'l' })" ]
