@@ -1,20 +1,44 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# colors
-RED='\033[1;31m'
-GREEN='\033[1;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[1;34m'
-CYAN='\033[1;36m'
-NC='\033[0m'
-BOLD='\033[1m'
+MCX_VERSION="${MCX_VERSION:-unknown version}"
+LIB_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
-# env checks
-[[ "$EUID" -ne 0 ]] && {
-  echo -e "${RED}${BOLD}[✖ error]${NC} run with sudo!"
-  exit 1
+# shellcheck source=ui.sh
+source "$LIB_DIR/ui.sh"
+# shellcheck source=targets.sh
+source "$LIB_DIR/targets.sh"
+
+usage() {
+  cat <<EOF
+mcx $MCX_VERSION — Minecraft backup utility
+
+Usage:
+  mcx [options]
+
+Options:
+  -h, --help      Show this help message
+  -v, --version   Show version
+EOF
 }
+
+if [[ $# -gt 0 ]]; then
+  case "$1" in
+  -h | --help)
+    usage
+    exit 0
+    ;;
+  -v | --version)
+    echo "mcx $MCX_VERSION"
+    exit 0
+    ;;
+  *)
+    ui_err "unknown option: $1"
+    usage >&2
+    exit 1
+    ;;
+  esac
+fi
 
 for cmd in tar zstd; do
   command -v "$cmd" >/dev/null || {
@@ -26,43 +50,25 @@ done
 HAS_PV=0
 command -v pv >/dev/null && HAS_PV=1
 
-S_USER="${SUDO_USER:-$USER}"
-U_HOME=$(eval echo ~"$S_USER")
+if [[ -n "${SUDO_USER:-}" ]]; then
+  S_USER="$SUDO_USER"
+  U_HOME=$(getent passwd "$S_USER" | cut -d: -f6 || true)
+  U_HOME="${U_HOME:-${HOME:-}}"
+else
+  S_USER="${USER:-$(id -un)}"
+  U_HOME="${HOME:-$(getent passwd "$S_USER" | cut -d: -f6 || true)}"
+fi
 U_GRP=$(id -gn "$S_USER")
 
 # paths
-if [[ -n "$SUDO_USER" && (-z "${XDG_DATA_HOME:-}" || "$XDG_DATA_HOME" == "/root/"*) ]]; then
+if [[ -n "${SUDO_USER:-}" && (-z "${XDG_DATA_HOME:-}" || "${XDG_DATA_HOME:-}" == "/root/"*) ]]; then
   B_BASE="$U_HOME/.local/share/minecraft"
 else
   B_BASE="${XDG_DATA_HOME:-$U_HOME/.local/share}/minecraft"
 fi
 B_DEST="$B_BASE/backups"
 
-mkdir -p "$B_DEST"
-chown "$S_USER:$U_GRP" "$B_DEST" "$B_BASE" 2>/dev/null || true
-
-# targets
-TARGET_NAMES=()
-TARGET_PATHS=()
-TARGET_MODES=()
-
-add_target() {
-  if [[ -d "$2" ]]; then
-    TARGET_NAMES+=("$1")
-    TARGET_PATHS+=("$2")
-    TARGET_MODES+=("$3")
-  fi
-}
-
-add_target ".minecraft (saves)" "$U_HOME/.minecraft" "SAVES"
-add_target ".minecraft (configs)" "$U_HOME/.minecraft" "CONFIGS"
-add_target "minecraft-server (user)" "$U_HOME/minecraft-server" "SERVER"
-
-if [[ -d "/var/lib/minecraft" ]]; then
-  for dir in /var/lib/minecraft/*; do
-    [[ -d "$dir" ]] && add_target "$(basename "$dir") (server)" "$dir" "SERVER"
-  done
-fi
+discover_targets "$U_HOME" "$B_BASE"
 
 [[ ${#TARGET_NAMES[@]} -eq 0 ]] && {
   echo -e "${RED}${BOLD}[✖ error]${NC} no dirs found!"
@@ -93,36 +99,40 @@ fi
   exit 1
 }
 
-# progress anim
-show_progress() {
-  local pid=$1 msg=$2 prog=$3
-  local frames=("ᗧ · · · ·" " ᗧ · · · " "  ᗧ · ·  " "   ᗧ ·   " "    ᗧ    " "· · · · ᗤ" "· · · ᗤ  " "· · ᗤ    " "· ᗤ      ")
+need_sudo=()
+for i in "${SELECTED_IDX[@]}"; do
+  if target_needs_sudo "${TARGET_PATHS[$i]}" "${TARGET_MODES[$i]}"; then
+    need_sudo+=("${TARGET_NAMES[$i]}")
+  fi
+done
 
-  tput civis
-  while kill -0 "$pid" 2>/dev/null; do
-    for f in "${frames[@]}"; do
-      kill -0 "$pid" 2>/dev/null || break
-      local pct=""
-      if [[ -f "$prog" ]]; then
-        local val
-        val=$(tail -n 1 "$prog" 2>/dev/null | tr -dc '0-9')
-        [[ -n "$val" ]] && pct="[${val}%] "
-      fi
-      local cols
-      cols=$(tput cols 2>/dev/null || echo 80)
-      local max=$((cols - 18 - ${#pct}))
-      local txt="$msg"
-      [[ ${#txt} -gt $max && $max -gt 3 ]] && txt="${txt:0:$((max - 3))}..."
-      printf "\r\033[K${YELLOW}${BOLD}[ %s ]${NC} ${GREEN}%s${NC}${CYAN}%s${NC}" "$f" "$pct" "$txt"
-      sleep 0.15
-    done
-  done
-  printf "\r\033[K"
-  tput cnorm
+if [[ ${#need_sudo[@]} -gt 0 ]]; then
+  echo -e "${YELLOW}[⚠] elevated permissions required for: ${BOLD}${need_sudo[*]}${NC}"
+  command -v sudo >/dev/null || {
+    echo -e "${RED}${BOLD}[✖ error]${NC} 'sudo' not found; run as root."
+    exit 1
+  }
+  echo -e "${BLUE}${BOLD}[➜]${NC} requesting sudo..."
+  exec sudo "${MCX_BIN:-${BASH_SOURCE[0]}}"
+fi
+
+mkdir -p "$B_DEST"
+[[ -n "${SUDO_USER:-}" && "$EUID" -eq 0 ]] && chown "$S_USER:$U_GRP" "$B_DEST" "$B_BASE" 2>/dev/null || true
+[[ -w "$B_DEST" ]] || {
+  echo -e "${RED}${BOLD}[✖ error]${NC} cannot write to $B_DEST!"
+  exit 1
 }
 
 # pv warning
 [[ "$HAS_PV" -eq 0 ]] && echo -e "${YELLOW}[⚠ warning]${NC} 'pv' not found. percentage tracking disabled.\n"
+
+PROG_FILE=""
+ERR_FILE=""
+cleanup() {
+  rm -f "$PROG_FILE" "$ERR_FILE"
+  ui_show_cursor
+}
+trap cleanup EXIT
 
 # backup
 DATE=$(date +'%Y-%m-%d_%H-%M-%S')
@@ -135,24 +145,23 @@ for i in "${SELECTED_IDX[@]}"; do
   safe_name=$(echo "$name" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g' | sed 's/^-//;s/-$//')
   DEST_FILE="$B_DEST/${safe_name}_${DATE}.tar.zst"
 
-  [[ ! -d "$src" ]] && {
+  [[ ! -d "$src" || ! -r "$src" ]] && {
     echo -e "${RED}[✖ error]${NC} cannot read $src. skipping..."
     continue
   }
-  cd "$src" || continue
 
   EXCLUDES=()
   INCLUDES=()
 
   case "$mode" in
   SAVES)
-    INCLUDES=("saves")
+    [[ -d "$src/saves" ]] && INCLUDES=("saves")
     ;;
   CONFIGS)
     EXCLUDES=("--exclude=sessions" "--exclude=crash_assistant" "--exclude=*.xwmc" "--exclude=*.outdated")
-    shopt -s nullglob
-    INCLUDES=(config options*.txt servers.dat *profiles*.json usercache.json)
-    shopt -u nullglob
+    while IFS= read -r -d '' item; do
+      [[ -n "$item" && -e "$src/$item" ]] && INCLUDES+=("$item")
+    done < <(cd "$src" && shopt -s nullglob && printf '%s\0' config options*.txt servers.dat *profiles*.json usercache.json)
     ;;
   SERVER)
     INCLUDES=(".")
@@ -169,13 +178,12 @@ for i in "${SELECTED_IDX[@]}"; do
     continue
   }
 
-  PROG_FILE="/tmp/mc-bak-prog-$$.txt"
-  ERR_FILE="/tmp/mc-bak-err-$$.txt"
-  : > "$PROG_FILE"
-  : > "$ERR_FILE"
+  PROG_FILE=$(mktemp)
+  ERR_FILE=$(mktemp)
 
   (
     set -o pipefail
+    cd "$src"
     if [[ "$HAS_PV" -eq 1 ]]; then
       bytes=$(du -sb -c "${INCLUDES[@]}" 2>/dev/null | awk 'END{print $1}' || echo "")
       pv_opt=("-n")
@@ -187,17 +195,17 @@ for i in "${SELECTED_IDX[@]}"; do
   ) &
   pid=$!
 
-  show_progress "$pid" "compressing $name..." "$PROG_FILE"
-  wait "$pid"
-  EXIT_CODE=$?
+  ui_progress "$pid" "compressing $name..." "$PROG_FILE"
+  EXIT_CODE=0
+  wait "$pid" || EXIT_CODE=$?
 
-  FILE_SIZE=$(stat -c %s "$DEST_FILE" 2>/dev/null || stat -f %z "$DEST_FILE" 2>/dev/null || echo 0)
+  FILE_SIZE=$(stat -c %s "$DEST_FILE" 2>/dev/null || echo 0)
 
-  if [[ "$EXIT_CODE" -ne 0 || "$FILE_SIZE" -lt 100 ]]; then
+  if [[ "$EXIT_CODE" -ne 0 || "$FILE_SIZE" -lt 100 ]] || ! zstd -tq "$DEST_FILE" 2>>"$ERR_FILE"; then
     if [[ "$FILE_SIZE" -lt 100 && "$EXIT_CODE" -eq 0 ]]; then
       echo -e "${YELLOW}${BOLD}[⚠ warning]${NC} target directory is empty. skipping $name."
       rm -f "$DEST_FILE"
-    elif [[ "$FILE_SIZE" -lt 100 ]]; then
+    elif [[ "$FILE_SIZE" -lt 100 ]] || ! zstd -tq "$DEST_FILE" 2>/dev/null; then
       echo -e "${RED}${BOLD}[✖ error]${NC} backup failed for $name!"
       [[ -s "$ERR_FILE" ]] && {
         echo -e "${YELLOW}details:${NC}"
@@ -211,15 +219,17 @@ for i in "${SELECTED_IDX[@]}"; do
         echo -e "${YELLOW}details:${NC}"
         sed 's/^/  /' "$ERR_FILE"
       }
-      chown "$S_USER:$U_GRP" "$DEST_FILE" 2>/dev/null || true
+      [[ -n "${SUDO_USER:-}" && "$EUID" -eq 0 ]] && chown "$S_USER:$U_GRP" "$DEST_FILE" 2>/dev/null || true
       echo -e "${YELLOW}saved to $DEST_FILE${NC}"
     fi
   else
-    chown "$S_USER:$U_GRP" "$DEST_FILE" 2>/dev/null || true
+    [[ -n "${SUDO_USER:-}" && "$EUID" -eq 0 ]] && chown "$S_USER:$U_GRP" "$DEST_FILE" 2>/dev/null || true
     echo -e "${GREEN}${BOLD}[✔ success]${NC} $DEST_FILE"
   fi
 
   rm -f "$PROG_FILE" "$ERR_FILE"
+  PROG_FILE=""
+  ERR_FILE=""
 done
 
 echo -e "\n${CYAN}${BOLD}[ finished ]${NC}"

@@ -8,4 +8,5 @@ final: prev: {
   sysutils = import ./utils/default.nix { pkgs = final; };
   vcam = final.callPackage ./vcam/default.nix { };
   gamerun = final.callPackage ./gamerun/default.nix { };
+  mcx = final.callPackage ./mcx/default.nix { };
 }

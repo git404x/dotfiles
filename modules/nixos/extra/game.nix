@@ -155,7 +155,7 @@ in
   environment.systemPackages = with pkgs; [
     goldberg-emu
     heroic
-    bin.mc-bak
+    mcx
     mcrcon
     packwiz
     mrpack-install

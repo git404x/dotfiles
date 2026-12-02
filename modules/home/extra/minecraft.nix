@@ -51,7 +51,7 @@ in
     jre
     serverPkg
     mcrcon
-    bin.mc-bak
+    mcx
   ];
 
   home.file = {
