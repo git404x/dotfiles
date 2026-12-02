@@ -121,11 +121,16 @@
             ];
           };
 
-          "minecraft" = lib.mkHome {
-            username = "kaushikieee";
-            hostname = "imac";
+          "mac-air" = lib.mkHome {
+            system = "aarch64-linux";
+            username =
+              let
+                envUser = builtins.getEnv "USER";
+              in
+              if envUser != "" then envUser else "minecraft";
+            hostname = "mac-air";
             extraModules = [
-              "${dotfiles}/hosts/imac/home.nix"
+              "${dotfiles}/hosts/mac-air/home.nix"
             ];
           };
         };

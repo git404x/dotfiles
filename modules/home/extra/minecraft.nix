@@ -2,10 +2,20 @@
   pkgs,
   lib,
   inputs,
-  dotfiles,
+  config,
   ...
 }:
 let
+  serverName = "shin-sekai";
+  minRam = "1024M";
+  maxRam = "5120M";
+  rconPass = "s3ka1";
+
+  mcRoot = "${config.xdg.dataHome}/minecraft";
+  serverDir = "${mcRoot}/${serverName}";
+  serviceName = "minecraft-server-${serverName}";
+
+  jre = pkgs.openjdk25_headless;
 
   mc-pkgs = import inputs.nixpkgs {
     system = pkgs.stdenv.hostPlatform.system;
@@ -13,9 +23,6 @@ let
     overlays = [ inputs.nix-minecraft.overlay ];
   };
 
-  serverDir = "minecraft-server";
-
-  jre = pkgs.openjdk25_headless;
   serverPkg = mc-pkgs.fabricServers.fabric-26_1_2.override { jre_headless = jre; };
 
   packMods = mc-pkgs.fetchPackwizModpack {
@@ -23,19 +30,18 @@ let
     packHash = (builtins.fromJSON (builtins.readFile "${inputs.nixium}/versions.json")).server.hash;
   };
 
-  propertiesFormat = pkgs.formats.javaProperties { };
-  serverProperties = propertiesFormat.generate "server.properties" {
+  propertiesFormat = pkgs.formats.keyValue { };
+  serverProperties = propertiesFormat.generate "${serverName}-server.properties" {
     server-ip = "0.0.0.0";
-    server-port = "25565";
-    online-mode = "false";
+    server-port = 25565;
+    online-mode = false;
     motd = "[ERROR] The Archives of the Paradise; The Hell";
-    view-distance = "8";
-    simulation-distance = "4";
-    network-compression-threshold = "1024";
-    "enable-rcon" = "true";
-    "rcon.password" = "mc@2612";
-    "rcon.port" = "25575";
-    max-players = "12";
+    view-distance = 20;
+    simulation-distance = 10;
+    "enable-rcon" = true;
+    "rcon.port" = 25575;
+    "rcon.password" = rconPass;
+    max-players = 12;
     gamemode = "survival";
     difficulty = "normal";
   };
@@ -51,45 +57,27 @@ in
   home.file = {
     "${serverDir}/eula.txt".text = "eula=true";
     "${serverDir}/mods".source = "${packMods}/mods";
+    minecraft.source = config.lib.file.mkOutOfStoreSymlink mcRoot;
   };
 
-  systemd.user.services.mc-server = {
+  systemd.user.services.${serviceName} = {
     Unit = {
-      Description = "minecraft server";
+      Description = "Minecraft Server (${serverName})";
       After = [ "network.target" ];
     };
     Service = {
       Type = "simple";
-      WorkingDirectory = "%h/${serverDir}";
+      WorkingDirectory = serverDir;
 
-      ExecStartPre = "${pkgs.coreutils}/bin/install -m 644 ${serverProperties} %h/${serverDir}/server.properties";
+      ExecStartPre = "${pkgs.coreutils}/bin/install -Dm 644 ${serverProperties} ${serverDir}/server.properties";
       ExecStart = lib.escapeShellArgs [
         "${serverPkg}/bin/minecraft-server"
-        "-Xms4096M"
-        "-Xmx6144M"
-
-        # dual-core OS lock
-        "-XX:ActiveProcessorCount=2"
-        "-XX:+AlwaysPreTouch"
-
-        # Aikar's Flags
-        "-XX:+UseG1GC"
-        "-XX:+ParallelRefProcEnabled"
-        "-XX:MaxGCPauseMillis=200"
-        "-XX:+UnlockExperimentalVMOptions"
-        "-XX:+DisableExplicitGC"
-        "-XX:G1NewSizePercent=30"
-        "-XX:G1MaxNewSizePercent=40"
-        "-XX:G1HeapRegionSize=8M"
-        "-XX:G1ReservePercent=20"
-        "-XX:G1HeapWastePercent=5"
-        "-XX:G1MixedGCCountTarget=4"
-        "-XX:InitiatingHeapOccupancyPercent=15"
-        "-XX:G1MixedGCLiveThresholdPercent=90"
-        "-XX:G1RSetUpdatingPauseTimePercent=5"
-        "-XX:SurvivorRatio=32"
-        "-XX:+PerfDisableSharedMem"
-        "-XX:MaxTenuringThreshold=1"
+        "-Xms${minRam}"
+        "-Xmx${maxRam}"
+        "-XX:+UseZGC"
+        "-XX:+UseCompactObjectHeaders"
+        "-XX:+UseStringDeduplication"
+        "-XX:ZUncommitDelay=300"
       ];
 
       Restart = "on-failure";
@@ -98,10 +86,11 @@ in
   };
 
   home.shellAliases = {
-    mc-start = "systemctl --user start mc-server";
-    mc-stop = "systemctl --user stop mc-server";
-    mc-restart = "systemctl --user restart mc-server";
-    mc-status = "systemctl --user status mc-server";
-    mc-log = "journalctl --user -fu mc-server";
+    mc-start = "systemctl --user start ${serviceName}";
+    mc-stop = "systemctl --user stop ${serviceName}";
+    mc-restart = "systemctl --user restart ${serviceName}";
+    mc-status = "systemctl --user status ${serviceName}";
+    mc-log = "journalctl --user -fu ${serviceName}";
+    mc-console = "mcrcon -p ${rconPass}";
   };
 }

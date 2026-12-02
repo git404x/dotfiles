@@ -674,11 +674,11 @@
     "nixium": {
       "flake": false,
       "locked": {
-        "lastModified": 1792295515,
-        "narHash": "sha256-y/Dphm4lt55+p2a7nROY8S2N0mhxWgCAl4WA1bPIDVg=",
+        "lastModified": 1796139679,
+        "narHash": "sha256-tDNzuBMf4fS/75eTbtBCI+ezwCPZn0CaubT3qQiuYIc=",
         "owner": "git404x",
         "repo": "nixium",
-        "rev": "b563ceb62f211f4ef421f847a417335fd721fe52",
+        "rev": "3cc89096c502eb6c092a4d1e55da8a6a7f777335",
         "type": "github"
       },
       "original": {
