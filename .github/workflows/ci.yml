@@ -1,0 +1,75 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**/*.md", "docs/**"]
+  pull_request:
+    branches: [main]
+    paths-ignore: ["**/*.md", "docs/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: "ci-${{ github.ref }}"
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    name: discover
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.plan.outputs.targets }}
+      has_targets: ${{ steps.plan.outputs.has_targets }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+
+      - name: setup nix
+        uses: ./.github/actions/nix
+
+      - name: plan targets
+        id: plan
+        run: bash .github/ci.sh discover eval
+
+  eval:
+    name: eval / ${{ matrix.name }}
+    needs: discover
+    if: needs.discover.outputs.has_targets == 'true'
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.discover.outputs.targets) }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+
+      - name: setup nix
+        uses: ./.github/actions/nix
+
+      - name: evaluate derivation
+        run: bash .github/ci.sh run eval "${{ matrix.name }}" "${{ matrix.target }}"
+
+      - name: upload error logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fail-eval-${{ matrix.name }}
+          path: logs/
+          retention-days: 7
+
+  cache:
+    needs: eval
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[cache]')
+    uses: ./.github/workflows/cache.yml
+    secrets: inherit
+
+  iso:
+    needs: eval
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[iso]')
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build-iso.yml
+    secrets: inherit
