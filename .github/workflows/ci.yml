@@ -1,0 +1,63 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  discover:
+    name: "Discover Targets"
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.plan.outputs.targets }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: cachix/install-nix-action@v32
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+          extra_nix_config: accept-flake-config = true
+
+      - id: plan
+        run: bash .github/ci.sh discover
+
+  eval:
+    name: "eval / ${{ matrix.type }} / ${{ matrix.name }} (${{ matrix.system }})"
+    needs: discover
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.discover.outputs.targets) }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: cachix/install-nix-action@v32
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+          extra_nix_config: accept-flake-config = true
+
+      - run: bash .github/ci.sh eval "${{ matrix.type }}" "${{ matrix.name }}" "${{ matrix.target }}"
+
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: "failure-eval-${{ matrix.type }}-${{ matrix.name }}"
+          path: logs/
+          retention-days: 7

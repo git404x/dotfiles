@@ -1,102 +1,66 @@
-name: nix-cache
+name: cache
 
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 0 * * 0" # Run weekly
+    - cron: "0 0 * * 0"
   push:
-    paths:
-      - "flake.lock"
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
 
 jobs:
   discover:
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[cache]')
     name: "Discover Targets"
     runs-on: ubuntu-latest
     outputs:
       targets: ${{ steps.plan.outputs.targets }}
+      cachix: ${{ steps.plan.outputs.cachix }}
+      push_filter: ${{ steps.plan.outputs.push_filter }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Install Nix
-        uses: cachix/install-nix-action@v30
+      - uses: cachix/install-nix-action@v32
         with:
-          extra_nix_config: |
-            experimental-features = nix-command flakes
-            accept-flake-config = true
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+          extra_nix_config: accept-flake-config = true
 
-      - name: Plan Target Closure
-        id: plan
-        run: |
-          nixos=$(nix eval --json .#nixosConfigurations --apply builtins.attrNames --accept-flake-config)
-          homes=$(nix eval --json .#homeConfigurations --apply builtins.attrNames --accept-flake-config)
+      - id: plan
+        run: bash .github/ci.sh discover
 
-          targets=$(jq -nc --argjson nixos "$nixos" --argjson homes "$homes" '
-            {
-              include: (
-                ($nixos | map({type: "NixOS", name: ., target: ("nixosConfigurations." + . + ".config.system.build.toplevel")})) +
-                ($homes | map({type: "Home", name: ., target: ("homeConfigurations." + . + ".activationPackage")}))
-              )
-            }
-          ')
-
-          echo "Discovered targets: $targets"
-          echo "targets=$targets" >> "$GITHUB_OUTPUT"
-
-  build:
-    name: "${{ matrix.type }} / ${{ matrix.name }}"
+  cache:
+    name: "cache / ${{ matrix.type }} / ${{ matrix.name }} (${{ matrix.system }})"
     needs: discover
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.discover.outputs.targets) }}
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Install Nix
-        uses: cachix/install-nix-action@v30
+      - uses: cachix/install-nix-action@v32
         with:
-          extra_nix_config: |
-            experimental-features = nix-command flakes
-            accept-flake-config = true
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+          extra_nix_config: accept-flake-config = true
 
-      - name: Setup Cachix
-        uses: cachix/cachix-action@v15
+      - uses: cachix/cachix-action@v17
         with:
-          name: git404x-dotfiles
+          name: ${{ needs.discover.outputs.cachix }}
           authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
-          pushFilter: '(-system$|-initrd.*|-etc.*|-unit-.*\.service$|.*_fish-completions$|.*base16.*|.*untitled.*)'
+          pushFilter: ${{ needs.discover.outputs.push_filter }}
 
-      - name: Build Target
-        run: |
-          RED='\033[0;31m'
-          GREEN='\033[0;32m'
-          BLUE='\033[0;34m'
-          YELLOW='\033[1;33m'
-          BOLD='\033[1m'
-          NC='\033[0m'
+      - run: bash .github/ci.sh build "${{ matrix.type }}" "${{ matrix.name }}" "${{ matrix.target }}"
 
-          echo -e "${BLUE}${BOLD}==> Building ${{ matrix.type }} [${{ matrix.name }}]...${NC}"
-          echo -e "${YELLOW}Target: .#${{ matrix.target }}${NC}\n"
-
-          mkdir -p logs
-          LOG_FILE="logs/${{ matrix.type }}-${{ matrix.name }}.log"
-
-          if nix build .#${{ matrix.target }} --print-build-logs --accept-flake-config 2>&1 | tee "$LOG_FILE"; then
-            echo -e "\n${GREEN}${BOLD}✔ Successfully built ${{ matrix.type }} [${{ matrix.name }}]!${NC}"
-          else
-            EXIT_CODE=$?
-            echo -e "\n${RED}${BOLD}✖ FAILED: ${{ matrix.type }} [${{ matrix.name }}] exited with code ${EXIT_CODE}${NC}"
-            echo "::error title=Build Failed::${{ matrix.type }} [${{ matrix.name }}] failed to build (exit code ${EXIT_CODE})"
-            exit $EXIT_CODE
-          fi
-
-      - name: Upload Build Log on Failure
-        if: failure()
+      - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: "failure-log-${{ matrix.type }}-${{ matrix.name }}"
+          name: "failure-cache-${{ matrix.type }}-${{ matrix.name }}"
           path: logs/
           retention-days: 7

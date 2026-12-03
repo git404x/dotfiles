@@ -1,0 +1,9 @@
+{
+  "cachix": "git404x-dotfiles",
+  "runners": {
+    "x86_64-linux": "ubuntu-latest",
+    "aarch64-linux": "ubuntu-26.04-arm"
+  },
+  "iso_target": "nixosConfigurations.iso.config.system.build.isoImage",
+  "push_filter": "(-system$|-initrd.*|-etc.*|-unit-.*\\.service$|.*_fish-completions$|.*base16.*|.*untitled.*)"
+}
