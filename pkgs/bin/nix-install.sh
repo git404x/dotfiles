@@ -70,7 +70,8 @@ gum style --foreground 212 ">> Select Home-Manager User:" >&2
 USERNAME=$(nix eval --json .#homeConfigurations --apply builtins.attrNames | jq -r '.[]' | gum choose)
 [[ -z "$USERNAME" ]] && exit 1
 
-DOTFILES_DEST="/home/$USERNAME/dotfiles"
+DOTFILES_SUBDIR="${DOTFILES_SUBDIR:-dev/dotfiles}"
+DOTFILES_DEST="/home/$USERNAME/$DOTFILES_SUBDIR"
 
 # Select Tasks
 gum style --foreground 212 ">> Select tasks:" >&2
@@ -139,17 +140,18 @@ while IFS= read -r task; do
       sudo nixos-enter -c "passwd $USERNAME"
 
       ui_info "Copying dotfiles to persistent storage..."
-      sudo mkdir -p "/mnt/home/$USERNAME/dev"
-      sudo cp -r . "/mnt$DOTFILES_DEST"
-      sudo nixos-enter -c "chown -R $USERNAME:users $DOTFILES_DEST" 2>&1 | tee -a "$LOG_FILE" >/dev/null || ui_error "Failed to copy dotfiles!"
+      sudo mkdir -p "/mnt$(dirname "$DOTFILES_DEST")"
+      sudo rm -rf "/mnt$DOTFILES_DEST"
+      sudo cp -a . "/mnt$DOTFILES_DEST"
+      sudo nixos-enter -- chown -R "$USERNAME:users" "$DOTFILES_DEST" 2>&1 | tee -a "$LOG_FILE" >/dev/null || ui_error "Failed to copy dotfiles!"
     fi
     ;;
   "Install Home-Manager")
     ui_info "Installing Home-Manager (.#$USERNAME)..."
     if $DRY_RUN; then
-      ui_warn "[DRY-RUN] Would run: sudo nix run github:nix-community/home-manager -- switch --flake $DOTFILES_DEST#$USERNAME"
+      ui_warn "[DRY-RUN] Would run: sudo nixos-enter -- su - $USERNAME -c 'nix run github:nix-community/home-manager -- switch --flake $DOTFILES_DEST#$USERNAME'"
     else
-      sudo nixos-enter -c "nix run github:nix-community/home-manager -- switch --flake $DOTFILES_DEST#$USERNAME" 2>&1 | tee -a "$LOG_FILE" >/dev/null || ui_error "Home-Manager failed! Check logs."
+      sudo nixos-enter -- su - "$USERNAME" -c "nix run github:nix-community/home-manager -- switch --flake '$DOTFILES_DEST#$USERNAME'" 2>&1 | tee -a "$LOG_FILE" >/dev/null || ui_error "Home-Manager failed! Check logs."
     fi
     ;;
   "Setup Secure Boot")

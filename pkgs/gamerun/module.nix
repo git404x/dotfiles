@@ -145,6 +145,8 @@ in
       example = true;
     };
 
+    gamescope.enable = lib.mkEnableOption "Gamescope micro-compositor integration with CAP_SYS_NICE";
+
     profiles = {
       default = lib.mkOption {
         type = lib.types.str;
@@ -205,10 +207,19 @@ in
       setuid = true;
     };
 
-    # Optional GameMode hooks registration (disabled by default)
-    programs.gamemode.settings.custom = lib.mkIf cfg.hooks {
-      start = "${cfg.package}/bin/gamerun power start";
-      end = "${cfg.package}/bin/gamerun power stop";
+    # enable gamemode service automatically when registering custom hooks
+    programs.gamemode = lib.mkIf cfg.hooks {
+      enable = lib.mkDefault true;
+      settings.custom = {
+        start = "${cfg.package}/bin/gamerun power start";
+        end = "${cfg.package}/bin/gamerun power stop";
+      };
+    };
+
+    # override steam.nix mkDefault false when gamerun gamescope is enabled
+    programs.gamescope = lib.mkIf cfg.gamescope.enable {
+      enable = true;
+      capSysNice = lib.mkDefault true;
     };
   };
 }

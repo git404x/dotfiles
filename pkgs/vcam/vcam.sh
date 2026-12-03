@@ -215,11 +215,13 @@ hw_is_active() {
 hw_control() {
   local action="$1"
 
-  # locate dedicated vcam-hw binary
-  local hw_bin="/run/current-system/sw/bin/vcam-hw"
-  if [ ! -x "$hw_bin" ]; then
-    hw_bin="$(command -v vcam-hw 2>/dev/null || echo "vcam-hw")"
+  # prefer wrapped PATH binary so pkexec matches polkit policy
+  local hw_bin
+  hw_bin="$(command -v vcam-hw 2>/dev/null || true)"
+  if [ -z "$hw_bin" ] || [ ! -x "$hw_bin" ]; then
+    hw_bin="/run/current-system/sw/bin/vcam-hw"
   fi
+  [ -x "$hw_bin" ] || hw_bin="vcam-hw"
 
   # 1. direct sysfs write if writable by video group
   if [ -w "$DRIVER/bind" ] && [ -w "$DRIVER/unbind" ]; then

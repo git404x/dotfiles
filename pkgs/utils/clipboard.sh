@@ -9,6 +9,35 @@ fi
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/clipboard"
 PINNED_FILE="$DATA_DIR/pinned"
 PINNED_IMG_DIR="$DATA_DIR/pinned_images"
+FALLBACK_SCREEN_RES="${CLIPBOARD_FALLBACK_RES:-1920x1080}"
+DRM_SYSFS_DIR="${CLIPBOARD_DRM_DIR:-/sys/class/drm}"
+
+get_screen_resolutions() {
+  if [ -n "${CLIPBOARD_SCREEN_RES:-}" ]; then
+    printf '%s\n' "$CLIPBOARD_SCREEN_RES"
+    return 0
+  fi
+
+  local found="" conn mode
+  for conn in "$DRM_SYSFS_DIR"/*; do
+    if [ -f "$conn/status" ] && [ "$(<"$conn/status")" = "connected" ] && [ -s "$conn/modes" ]; then
+      mode=$(head -n 1 "$conn/modes")
+      if [[ "$mode" =~ ^([0-9]+x[0-9]+) ]]; then
+        found="${found:+$found }${BASH_REMATCH[1]}"
+      fi
+    fi
+  done
+
+  printf '%s\n' "${found:-$FALLBACK_SCREEN_RES}"
+}
+
+SCREEN_RESOLUTIONS="$(get_screen_resolutions)"
+
+format_image_label() {
+  local glyph="$1" res="$2" details="$3" kind="Image"
+  [[ " $SCREEN_RESOLUTIONS " == *" $res "* ]] && kind="Screenshot"
+  printf '%s  %s [%s • %s]\n' "$glyph" "$kind" "$res" "$details"
+}
 
 # Declarative glyph registry
 declare -A GLYPHS=(
@@ -88,11 +117,7 @@ load_history() {
       fi
       last_res="$res"
 
-      if [ "$res" = "1366x768" ]; then
-        out_labels+=("${GLYPHS[image]}  Screenshot [$res • $size $ext]")
-      else
-        out_labels+=("${GLYPHS[image]}  Image [$res • $size $ext]")
-      fi
+      out_labels+=("$(format_image_label "${GLYPHS[image]}" "$res" "$size $ext")")
       out_ids+=("$id")
       out_meta+=("1:$ext:$res:$size")
     else
@@ -131,11 +156,7 @@ open_pinned_submenu() {
       local size="${BASH_REMATCH[3]}"
       local img_path="$PINNED_IMG_DIR/$fname"
       [ ! -s "$img_path" ] && continue
-      if [ "$res" = "1366x768" ]; then
-        pin_labels+=("${GLYPHS[image]}  Screenshot [$res • $size]")
-      else
-        pin_labels+=("${GLYPHS[image]}  Image [$res • $size]")
-      fi
+      pin_labels+=("$(format_image_label "${GLYPHS[image]}" "$res" "$size")")
       pin_types+=("img")
       pin_values+=("$img_path")
     fi
@@ -238,11 +259,7 @@ clip_unpin() {
       local res="${BASH_REMATCH[2]}"
       local size="${BASH_REMATCH[3]}"
       pin_lines+=("$line")
-      if [ "$res" = "1366x768" ]; then
-        pin_labels+=("${GLYPHS[unpin]}  Screenshot [$res • $size]")
-      else
-        pin_labels+=("${GLYPHS[unpin]}  Image [$res • $size]")
-      fi
+      pin_labels+=("$(format_image_label "${GLYPHS[unpin]}" "$res" "$size")")
     fi
   done < "$PINNED_FILE"
 

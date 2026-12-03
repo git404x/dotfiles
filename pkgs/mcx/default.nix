@@ -40,6 +40,7 @@ stdenvNoCC.mkDerivation rec {
     install -Dm755 src/main.sh "$out/lib/mcx/main.sh"
     install -Dm644 src/ui.sh "$out/lib/mcx/ui.sh"
     install -Dm644 src/targets.sh "$out/lib/mcx/targets.sh"
+    install -Dm644 src/test.sh "$out/lib/mcx/test.sh"
 
     makeWrapper "${lib.getExe bash}" "$out/bin/mcx" \
       --add-flags "$out/lib/mcx/main.sh" \
@@ -61,6 +62,15 @@ stdenvNoCC.mkDerivation rec {
       }"
 
     runHook postInstall
+  '';
+
+  doInstallCheck = true;
+  installCheckPhase = ''
+    runHook preInstallCheck
+    tmp_home="$(mktemp -d)"
+    trap 'rm -rf "$tmp_home"' EXIT
+    HOME="$tmp_home" XDG_DATA_HOME="$tmp_home/.local/share" "$out/bin/mcx" --test
+    runHook postInstallCheck
   '';
 
   meta = with lib; {

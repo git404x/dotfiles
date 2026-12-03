@@ -8,6 +8,11 @@ LIB_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 source "$LIB_DIR/ui.sh"
 # shellcheck source=targets.sh
 source "$LIB_DIR/targets.sh"
+# shellcheck source=test.sh
+source "$LIB_DIR/test.sh"
+
+DRY_RUN=0
+RUN_TESTS=0
 
 usage() {
   cat <<EOF
@@ -17,13 +22,21 @@ Usage:
   mcx [options]
 
 Options:
+  -n, --dry-run   Simulate backup discovery and archive planning without writing to disk
+  -t, --test      Run isolated /tmp self-test suite without modifying host state
   -h, --help      Show this help message
   -v, --version   Show version
 EOF
 }
 
-if [[ $# -gt 0 ]]; then
+while [[ $# -gt 0 ]]; do
   case "$1" in
+  -n | --dry-run)
+    DRY_RUN=1
+    ;;
+  -t | --test)
+    RUN_TESTS=1
+    ;;
   -h | --help)
     usage
     exit 0
@@ -38,11 +51,17 @@ if [[ $# -gt 0 ]]; then
     exit 1
     ;;
   esac
+  shift
+done
+
+if [[ "$RUN_TESTS" -eq 1 ]]; then
+  mcx_run_self_tests
+  exit $?
 fi
 
 for cmd in tar zstd; do
   command -v "$cmd" >/dev/null || {
-    echo -e "${RED}${BOLD}[✖ error]${NC} '$cmd' missing!"
+    ui_err "'$cmd' missing!"
     exit 1
   }
 done
@@ -60,7 +79,6 @@ else
 fi
 U_GRP=$(id -gn "$S_USER")
 
-# paths
 if [[ -n "${SUDO_USER:-}" && (-z "${XDG_DATA_HOME:-}" || "${XDG_DATA_HOME:-}" == "/root/"*) ]]; then
   B_BASE="$U_HOME/.local/share/minecraft"
 else
@@ -71,11 +89,10 @@ B_DEST="$B_BASE/backups"
 discover_targets "$U_HOME" "$B_BASE"
 
 [[ ${#TARGET_NAMES[@]} -eq 0 ]] && {
-  echo -e "${RED}${BOLD}[✖ error]${NC} no dirs found!"
+  ui_err "no dirs found!"
   exit 1
 }
 
-# selection
 echo -e "${CYAN}${BOLD}[ backup targets ]${NC}"
 for i in "${!TARGET_NAMES[@]}"; do
   echo -e "  ${YELLOW}$((i + 1))${NC}) ${TARGET_NAMES[$i]}"
@@ -95,7 +112,7 @@ if [[ "$choice" =~ ^[0-9]+$ ]]; then
 fi
 
 [[ ${#SELECTED_IDX[@]} -eq 0 ]] && {
-  echo -e "${RED}[✖ error]${NC} invalid selection!"
+  ui_err "invalid selection!"
   exit 1
 }
 
@@ -107,34 +124,33 @@ for i in "${SELECTED_IDX[@]}"; do
 done
 
 if [[ ${#need_sudo[@]} -gt 0 ]]; then
-  echo -e "${YELLOW}[⚠] elevated permissions required for: ${BOLD}${need_sudo[*]}${NC}"
+  ui_warn "elevated permissions required for: ${BOLD}${need_sudo[*]}${NC}"
   command -v sudo >/dev/null || {
-    echo -e "${RED}${BOLD}[✖ error]${NC} 'sudo' not found; run as root."
+    ui_err "'sudo' not found; run as root."
     exit 1
   }
   echo -e "${BLUE}${BOLD}[➜]${NC} requesting sudo..."
-  exec sudo "${MCX_BIN:-${BASH_SOURCE[0]}}"
+  sudo_args=()
+  [[ "$DRY_RUN" -eq 1 ]] && sudo_args+=("--dry-run")
+  exec sudo "${MCX_BIN:-${BASH_SOURCE[0]}}" "${sudo_args[@]}"
 fi
 
-mkdir -p "$B_DEST"
-[[ -n "${SUDO_USER:-}" && "$EUID" -eq 0 ]] && chown "$S_USER:$U_GRP" "$B_DEST" "$B_BASE" 2>/dev/null || true
-[[ -w "$B_DEST" ]] || {
-  echo -e "${RED}${BOLD}[✖ error]${NC} cannot write to $B_DEST!"
-  exit 1
-}
+if [[ "$DRY_RUN" -eq 0 ]]; then
+  mkdir -p "$B_DEST"
+  [[ -n "${SUDO_USER:-}" && "$EUID" -eq 0 ]] && chown "$S_USER:$U_GRP" "$B_DEST" "$B_BASE" 2>/dev/null || true
+  [[ -w "$B_DEST" ]] || {
+    ui_err "cannot write to $B_DEST!"
+    exit 1
+  }
+fi
 
-# pv warning
-[[ "$HAS_PV" -eq 0 ]] && echo -e "${YELLOW}[⚠ warning]${NC} 'pv' not found. percentage tracking disabled.\n"
+[[ "$DRY_RUN" -eq 0 && "$HAS_PV" -eq 0 ]] && ui_warn "'pv' not found. percentage tracking disabled."
 
 PROG_FILE=""
 ERR_FILE=""
-cleanup() {
-  rm -f "$PROG_FILE" "$ERR_FILE"
-  ui_show_cursor
-}
-trap cleanup EXIT
+HAS_FAILURE=0
+trap 'rm -f "$PROG_FILE" "$ERR_FILE"; ui_show_cursor' EXIT
 
-# backup
 DATE=$(date +'%Y-%m-%d_%H-%M-%S')
 
 for i in "${SELECTED_IDX[@]}"; do
@@ -146,7 +162,8 @@ for i in "${SELECTED_IDX[@]}"; do
   DEST_FILE="$B_DEST/${safe_name}_${DATE}.tar.zst"
 
   [[ ! -d "$src" || ! -r "$src" ]] && {
-    echo -e "${RED}[✖ error]${NC} cannot read $src. skipping..."
+    ui_err "cannot read $src. skipping..."
+    HAS_FAILURE=1
     continue
   }
 
@@ -174,9 +191,19 @@ for i in "${SELECTED_IDX[@]}"; do
   esac
 
   [[ ${#INCLUDES[@]} -eq 0 ]] && {
-    echo -e "${YELLOW}[⚠ warning]${NC} no data found in $src. skipping..."
+    ui_warn "no data found in $src. skipping..."
     continue
   }
+
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    bytes=$(cd "$src" && du -sb -c "${INCLUDES[@]}" 2>/dev/null | awk 'END{print $1}' || echo "0")
+    echo -e "${YELLOW}[dry-run]${NC} ${BOLD}$name${NC} ($mode)"
+    echo -e "  src:      $src"
+    echo -e "  dest:     $DEST_FILE"
+    echo -e "  includes: ${INCLUDES[*]} (~${bytes} B uncompressed)"
+    [[ ${#EXCLUDES[@]} -gt 0 ]] && echo -e "  excludes: ${EXCLUDES[*]}"
+    continue
+  fi
 
   PROG_FILE=$(mktemp)
   ERR_FILE=$(mktemp)
@@ -203,18 +230,19 @@ for i in "${SELECTED_IDX[@]}"; do
 
   if [[ "$EXIT_CODE" -ne 0 || "$FILE_SIZE" -lt 100 ]] || ! zstd -tq "$DEST_FILE" 2>>"$ERR_FILE"; then
     if [[ "$FILE_SIZE" -lt 100 && "$EXIT_CODE" -eq 0 ]]; then
-      echo -e "${YELLOW}${BOLD}[⚠ warning]${NC} target directory is empty. skipping $name."
+      ui_warn "target directory is empty. skipping $name."
       rm -f "$DEST_FILE"
     elif [[ "$FILE_SIZE" -lt 100 ]] || ! zstd -tq "$DEST_FILE" 2>/dev/null; then
-      echo -e "${RED}${BOLD}[✖ error]${NC} backup failed for $name!"
+      ui_err "backup failed for $name!"
       [[ -s "$ERR_FILE" ]] && {
         echo -e "${YELLOW}details:${NC}"
         sed 's/^/  /' "$ERR_FILE"
       }
       echo -e "${RED}archive corrupt. deleting...${NC}"
       rm -f "$DEST_FILE"
+      HAS_FAILURE=1
     else
-      echo -e "${YELLOW}${BOLD}[⚠ warning]${NC} completed with minor warnings for $name!"
+      ui_warn "completed with minor warnings for $name!"
       [[ -s "$ERR_FILE" ]] && {
         echo -e "${YELLOW}details:${NC}"
         sed 's/^/  /' "$ERR_FILE"
@@ -224,7 +252,7 @@ for i in "${SELECTED_IDX[@]}"; do
     fi
   else
     [[ -n "${SUDO_USER:-}" && "$EUID" -eq 0 ]] && chown "$S_USER:$U_GRP" "$DEST_FILE" 2>/dev/null || true
-    echo -e "${GREEN}${BOLD}[✔ success]${NC} $DEST_FILE"
+    ui_ok "$DEST_FILE"
   fi
 
   rm -f "$PROG_FILE" "$ERR_FILE"
@@ -233,3 +261,4 @@ for i in "${SELECTED_IDX[@]}"; do
 done
 
 echo -e "\n${CYAN}${BOLD}[ finished ]${NC}"
+exit "$HAS_FAILURE"

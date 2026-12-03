@@ -127,30 +127,21 @@ in
   services.gamerun = {
     enable = true;
     smu = "ryzen";
+    hooks = true;
+    gamescope.enable = true;
   };
 
   programs.gamemode = {
     enable = true;
     enableRenice = true;
-    settings = {
-      general = {
-        softrealtime = "off";
-        renice = 0;
-        desiredgov = "default";
-      };
-      custom = {
-        start = "${pkgs.gamerun}/bin/gamerun power start";
-        end = "${pkgs.gamerun}/bin/gamerun power stop";
-      };
+    settings.general = {
+      softrealtime = "off";
+      renice = 0;
+      desiredgov = "default";
     };
   };
 
   users.users.${username}.extraGroups = [ "gamemode" ];
-
-  programs.gamescope = {
-    enable = true;
-    capSysNice = true;
-  };
 
   environment.systemPackages = with pkgs; [
     goldberg-emu
