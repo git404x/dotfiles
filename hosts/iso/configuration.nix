@@ -16,11 +16,6 @@
 
   boot.zfs.forceImportRoot = false;
 
-  nix.settings.experimental-features = [
-    "nix-command"
-    "flakes"
-  ];
-
   programs.fish.enable = true;
   users.users.root.shell = pkgs.fish;
   users.users.nixos.shell = pkgs.fish;

@@ -1,14 +1,12 @@
 {
   pkgs,
-  pkgs-stable,
   ...
 }:
 
 {
 
   # system pkgs
-  environment.systemPackages =
-    (with pkgs; [
+  environment.systemPackages = with pkgs; [
       # core tools
       axel
       curl
@@ -91,10 +89,6 @@
       qutebrowser
       librewolf
       zen-browser
-
-    ])
-    ++ (with pkgs-stable; [
-      # pkgs-stable
-    ]);
+    ];
 
 }

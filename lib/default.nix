@@ -1,21 +1,14 @@
 { inputs, dotfiles }:
 let
   mkPkgs =
-    {
-      system,
-      isStable ? false,
-    }:
-    import (if isStable then inputs.nixpkgs-stable else inputs.nixpkgs) {
+    system:
+    import inputs.nixpkgs {
       inherit system;
       config.allowUnfree = true;
       config.android_sdk.accept_license = true;
-      overlays =
-        if isStable then
-          [ ]
-        else
-          [
-            (import "${dotfiles}/pkgs/overlay.nix" { inherit inputs system; })
-          ];
+      overlays = [
+        (import "${dotfiles}/pkgs/overlay.nix" { inherit inputs system; })
+      ];
     };
 in
 {
@@ -42,14 +35,10 @@ in
           locale
           ;
         hyprLib = import "${dotfiles}/lib/hyprLib.nix" { inherit (inputs.nixpkgs) lib; };
-        pkgs-stable = mkPkgs {
-          inherit system;
-          isStable = true;
-        };
       }
       // extraArgs;
       modules = [
-        { nixpkgs.pkgs = mkPkgs { inherit system; }; }
+        { nixpkgs.pkgs = mkPkgs system; }
       ]
       ++ extraModules;
     };
@@ -66,7 +55,7 @@ in
       extraArgs ? { },
     }:
     inputs.home-manager.lib.homeManagerConfiguration {
-      pkgs = mkPkgs { inherit system; };
+      pkgs = mkPkgs system;
       extraSpecialArgs = {
         inherit
           inputs
@@ -77,10 +66,6 @@ in
           locale
           ;
         hyprLib = import "${dotfiles}/lib/hyprLib.nix" { inherit (inputs.nixpkgs) lib; };
-        pkgs-stable = mkPkgs {
-          inherit system;
-          isStable = true;
-        };
       }
       // extraArgs;
       modules = [
