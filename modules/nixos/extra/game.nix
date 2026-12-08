@@ -154,7 +154,34 @@ in
     openjdk25
     mgba
     ppsspp
+    pcsx2
+    azahar
+    cemu
+    dolphin-emu
     moonlight-qt
+
+    (retroarch.withCores (
+      cores: with cores; [
+        # nintendo
+        mesen
+        fceumm
+        bsnes
+        snes9x
+        sameboy
+        mgba
+        mupen64plus
+        melonds
+
+        # sony
+        swanstation
+        beetle-psx-hw
+        ppsspp
+
+        # dolphin
+        # citra
+        # pcsx2
+      ]
+    ))
 
   ];
 }
