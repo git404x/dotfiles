@@ -1,9 +1,16 @@
-{ dotfiles, username, ... }:
+{
+  dotfiles,
+  username,
+  config,
+  ...
+}:
 {
   home = {
     username = username;
     homeDirectory = "/home/${username}";
     stateVersion = "24.05";
+
+    sessionPath = [ "${config.home.homeDirectory}/.local/bin" ];
   };
 
   imports = [

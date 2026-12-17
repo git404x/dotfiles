@@ -7,8 +7,9 @@
 }:
 let
   serverName = "shin-sekai";
-  minRam = "1024M";
-  maxRam = "5120M";
+  minRam = "1G";
+  softRam = "3G";
+  maxRam = "4G";
   rconPass = "s3ka1";
 
   mcRoot = "${config.xdg.dataHome}/minecraft";
@@ -35,9 +36,12 @@ let
     server-ip = "0.0.0.0";
     server-port = 25565;
     online-mode = false;
+    white-list = true;
+    enforce-whitelist = true;
     motd = "[ERROR] The Archives of the Paradise; The Hell";
-    view-distance = 20;
-    simulation-distance = 10;
+    view-distance = 16;
+    simulation-distance = 8;
+    pause-when-empty-seconds = 300;
     "enable-rcon" = true;
     "rcon.port" = 25575;
     "rcon.password" = rconPass;
@@ -74,12 +78,15 @@ in
         "${serverPkg}/bin/minecraft-server"
         "-Xms${minRam}"
         "-Xmx${maxRam}"
+        "-XX:SoftMaxHeapSize=${softRam}"
         "-XX:+UseZGC"
         "-XX:+UseCompactObjectHeaders"
         "-XX:+UseStringDeduplication"
-        "-XX:ZUncommitDelay=300"
+        "-XX:ZUncommitDelay=120"
+        "-XX:+DisableExplicitGC"
       ];
 
+      TimeoutStopSec = "90s";
       Restart = "on-failure";
       RestartSec = "10s";
     };
