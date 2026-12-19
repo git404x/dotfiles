@@ -14,7 +14,7 @@
   environment.systemPackages = with pkgs; [
     vulkan-tools
     mesa-demos
-    nvtopPackages.amd
+    nvtop
   ];
 
   # env-vars
