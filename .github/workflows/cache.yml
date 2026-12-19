@@ -7,7 +7,7 @@ on:
     - cron: "0 0 * * 0"
 
 concurrency:
-  group: "cache-${{ github.ref }}"
+  group: cache-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -31,12 +31,25 @@ jobs:
       - name: setup nix
         uses: ./.github/actions/nix
 
-      - name: plan targets
+      - name: plan cache targets
         id: plan
-        run: bash .github/ci.sh discover cache
+        run: |
+          raw=$(nix eval --json --accept-flake-config --impure --file .github/ci.nix)
+          skipped=$(jq -r '.all[] | select(.runner == "") | "- \(.name) (\(.system))"' <<< "$raw")
+          if [[ -n "$skipped" ]]; then
+            {
+              echo "### :warning: Skipped unsupported architectures"
+              echo "$skipped"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          targets=$(jq -c '{ include: [.all[] | select(.runner != "")] }' <<< "$raw")
+          count=$(jq '.include | length' <<< "$targets")
+          has_targets=$([[ "$count" -gt 0 ]] && echo true || echo false)
+          echo "[ok] discovered ${count} cache target(s)"
+          printf 'targets=%s\nhas_targets=%s\n' "$targets" "$has_targets" >> "$GITHUB_OUTPUT"
 
   build:
-    name: build / ${{ matrix.name }}
+    name: cache / ${{ matrix.name }}
     needs: discover
     if: needs.discover.outputs.has_targets == 'true'
     runs-on: ${{ matrix.runner }}
@@ -58,7 +71,14 @@ jobs:
           pushFilter: ${{ env.PUSH_FILTER }}
 
       - name: build closure
-        run: bash .github/ci.sh run cache "${{ matrix.name }}" "${{ matrix.target }}"
+        run: |
+          mkdir -p logs
+          if ! nix build --accept-flake-config --no-link --print-out-paths ".#${{ matrix.target }}" >"logs/cache-${{ matrix.name }}.out" 2> >(tee "logs/cache-${{ matrix.name }}.log" >&2); then
+            exit 1
+          fi
+          out=$(cat "logs/cache-${{ matrix.name }}.out")
+          echo "### :white_check_mark: \`${{ matrix.name }}\` (${{ matrix.system }})" >> "$GITHUB_STEP_SUMMARY"
+          echo "- \`${out}\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: upload error logs
         if: failure()

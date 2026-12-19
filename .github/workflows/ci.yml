@@ -10,19 +10,19 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: "ci-${{ github.ref }}"
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  discover:
-    name: discover
+  check:
+    name: check
     runs-on: ubuntu-latest
     outputs:
-      targets: ${{ steps.plan.outputs.targets }}
-      has_targets: ${{ steps.plan.outputs.has_targets }}
+      run_cache: ${{ steps.triggers.outputs.run_cache }}
+      run_iso: ${{ steps.triggers.outputs.run_iso }}
     steps:
       - name: checkout
         uses: actions/checkout@v7
@@ -30,45 +30,123 @@ jobs:
       - name: setup nix
         uses: ./.github/actions/nix
 
-      - name: plan targets
-        id: plan
-        run: bash .github/ci.sh discover eval
+      - name: validate workflows
+        run: |
+          nix shell nixpkgs#yq-go -c yq -e . .github/actions/nix/action.yml .github/workflows/*.yml >/dev/null
+          nix shell nixpkgs#actionlint -c actionlint
 
-  eval:
-    name: eval / ${{ matrix.name }}
-    needs: discover
-    if: needs.discover.outputs.has_targets == 'true'
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJson(needs.discover.outputs.targets) }}
-    steps:
-      - name: checkout
-        uses: actions/checkout@v7
+      - name: check nix formatting (advisory)
+        continue-on-error: true
+        run: |
+          out=$(nix shell nixpkgs#nixpkgs-fmt -c bash -c 'git ls-files -z "*.nix" | xargs -0 nixpkgs-fmt --check' 2>&1) && rc=0 || rc=$?
+          if [[ "$rc" -ne 0 ]]; then
+            echo "::warning title=nix formatting drift::Some .nix files do not match nixpkgs-fmt"
+            {
+              echo "### :warning: Formatting drift (non-blocking)"
+              echo '```'
+              tail -n 40 <<< "$out"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- :white_check_mark: Nix formatting clean" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
-      - name: setup nix
-        uses: ./.github/actions/nix
+      - name: check shell scripts (advisory)
+        continue-on-error: true
+        run: |
+          mapfile -t scripts < <(git ls-files '*.sh')
+          if [[ "${#scripts[@]}" -eq 0 ]]; then
+            exit 0
+          fi
+          out=$(nix shell nixpkgs#shellcheck -c shellcheck -S warning "${scripts[@]}" 2>&1) && rc=0 || rc=$?
+          if [[ "$rc" -ne 0 ]]; then
+            echo "::warning title=shellcheck warnings::See step summary for shellcheck findings"
+            {
+              echo "### :warning: ShellCheck warnings (non-blocking)"
+              echo '```'
+              tail -n 50 <<< "$out"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- :white_check_mark: ShellCheck clean (${#scripts[@]} scripts)" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
-      - name: evaluate derivation
-        run: bash .github/ci.sh run eval "${{ matrix.name }}" "${{ matrix.target }}"
+      - name: evaluate all hosts and ISOs
+        run: |
+          mkdir -p logs
+          raw=$(nix eval --json --accept-flake-config --impure --file .github/ci.nix)
+          items=$(jq -c '[.all[], .iso[]] | unique_by(.target)' <<< "$raw")
 
-      - name: upload error logs
+          {
+            echo "## Flake Evaluation Report"
+            echo ""
+            echo "| Target | System | Status | Detail |"
+            echo "| :--- | :--- | :--- | :--- |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          failed=0
+          while IFS= read -r row; do
+            name=$(jq -r '.name' <<< "$row")
+            sys=$(jq -r '.system' <<< "$row")
+            target=$(jq -r '.target' <<< "$row")
+            echo "::group::eval ${name} (${sys})"
+            if drv=$(nix eval --accept-flake-config --raw ".#${target}.drvPath" 2>"logs/eval-${name}.log"); then
+              echo "[ok] ${name} -> ${drv}"
+              printf "| \`%s\` | \`%s\` | :white_check_mark: pass | \`%s\` |\n" "$name" "$sys" "$drv" >> "$GITHUB_STEP_SUMMARY"
+            else
+              cat "logs/eval-${name}.log" >&2
+              echo "::error title=eval/${name} failed::See fail-eval artifact"
+              printf "| \`%s\` | \`%s\` | :x: fail | see artifact \`fail-eval\` |\n" "$name" "$sys" >> "$GITHUB_STEP_SUMMARY"
+              failed=1
+            fi
+            echo "::endgroup::"
+          done < <(jq -c '.[]' <<< "$items")
+
+          exit "$failed"
+
+      - name: upload eval error logs
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: fail-eval-${{ matrix.name }}
+          name: fail-eval
           path: logs/
           retention-days: 7
 
+      - name: detect commit triggers
+        id: triggers
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+          COMMITS_JSON: ${{ toJSON(github.event.commits) }}
+        run: |
+          run_cache=false
+          run_iso=false
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            msgs=$(printf '%s\n' "$HEAD_MSG"; jq -r '.[]?.message // empty' <<< "${COMMITS_JSON:-[]}")
+            if grep -qiF '[cache]' <<< "$msgs"; then
+              run_cache=true
+            fi
+            if grep -qiF '[iso]' <<< "$msgs"; then
+              run_iso=true
+            fi
+          fi
+          {
+            echo ""
+            echo "### Downstream Triggers"
+            echo "- \`cache\`: \`${run_cache}\`"
+            echo "- \`iso\`: \`${run_iso}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          printf 'run_cache=%s\nrun_iso=%s\n' "$run_cache" "$run_iso" >> "$GITHUB_OUTPUT"
+
   cache:
-    needs: eval
-    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[cache]')
+    needs: check
+    if: needs.check.outputs.run_cache == 'true'
     uses: ./.github/workflows/cache.yml
     secrets: inherit
 
   iso:
-    needs: eval
-    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[iso]')
+    needs: check
+    if: needs.check.outputs.run_iso == 'true'
     permissions:
       contents: write
     uses: ./.github/workflows/build-iso.yml
