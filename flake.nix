@@ -51,7 +51,6 @@
 
     zenix = {
       url = "github:git404x/zenix";
-      inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
 
@@ -115,7 +114,7 @@
             extraModules = [
               inputs.chaotic.homeModules.default
               inputs.stylix.homeModules.default
-              inputs.zenix.homeManagerModules.default
+              inputs.zenix.homeModules.default
               "${dotfiles}/hosts/vivobook/home.nix"
             ];
           };
