@@ -7,7 +7,7 @@ on:
     - cron: "0 0 1 */4 *"
 
 concurrency:
-  group: "build-iso-${{ github.ref }}"
+  group: build-iso-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -16,6 +16,7 @@ permissions:
 env:
   CACHIX_NAME: git404x-dotfiles
   PUSH_FILTER: '(-system$|-initrd.*|-etc.*|-unit-.*\.service$|.*_fish-completions$|.*base16.*|.*untitled.*)'
+  KEEP_RELEASES: 2
 
 jobs:
   discover:
@@ -31,12 +32,18 @@ jobs:
       - name: setup nix
         uses: ./.github/actions/nix
 
-      - name: plan targets
+      - name: plan iso targets
         id: plan
-        run: bash .github/ci.sh discover iso
+        run: |
+          raw=$(nix eval --json --accept-flake-config --impure --file .github/ci.nix)
+          targets=$(jq -c '{ include: [.iso[] | select(.runner != "")] }' <<< "$raw")
+          count=$(jq '.include | length' <<< "$targets")
+          has_targets=$([[ "$count" -gt 0 ]] && echo true || echo false)
+          echo "[ok] discovered ${count} ISO target(s)"
+          printf 'targets=%s\nhas_targets=%s\n' "$targets" "$has_targets" >> "$GITHUB_OUTPUT"
 
   build:
-    name: build / ${{ matrix.name }}
+    name: iso / ${{ matrix.name }}
     needs: discover
     if: needs.discover.outputs.has_targets == 'true'
     runs-on: ${{ matrix.runner }}
@@ -58,7 +65,24 @@ jobs:
           pushFilter: ${{ env.PUSH_FILTER }}
 
       - name: build iso
-        run: bash .github/ci.sh run iso "${{ matrix.name }}" "${{ matrix.target }}"
+        id: iso
+        run: |
+          mkdir -p logs
+          nix build --accept-flake-config -L ".#${{ matrix.target }}" 2>&1 | tee "logs/iso-${{ matrix.name }}.log"
+          iso_path=$(compgen -G "result/iso/*.iso" | head -n 1 || true)
+          [[ -s "$iso_path" ]] || { echo "::error::no .iso produced for ${{ matrix.name }}"; exit 1; }
+          build_date=$(date +'%Y.%m.%d')
+          printf 'path=%s\ndate=%s\n' "$iso_path" "$build_date" >> "$GITHUB_OUTPUT"
+          echo "### :white_check_mark: \`${{ matrix.name }}\` built" >> "$GITHUB_STEP_SUMMARY"
+          echo "- \`${iso_path}\` (\`${build_date}\`)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: publish release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: "${{ matrix.name }}-${{ steps.iso.outputs.date }}.${{ github.run_number }}"
+          name: "NixOS ISO (${{ matrix.name }} - ${{ steps.iso.outputs.date }})"
+          generate_release_notes: true
+          files: ${{ steps.iso.outputs.path }}
 
       - name: upload error logs
         if: failure()
@@ -68,15 +92,28 @@ jobs:
           path: logs/
           retention-days: 7
 
-      - name: publish release
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: "${{ matrix.name }}-${{ env.build_date }}.${{ github.run_number }}"
-          name: "NixOS ISO (${{ matrix.name }} - ${{ env.build_date }})"
-          generate_release_notes: true
-          files: ${{ env.iso_path }}
-
+  prune:
+    name: prune releases
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
       - name: prune old releases
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: bash .github/ci.sh prune-releases 2
+        run: |
+          releases=$(gh release list --repo "${{ github.repository }}" --limit 50 --json tagName,createdAt)
+          to_delete=$(jq -r --argjson keep "${{ env.KEEP_RELEASES }}" 'sort_by(.createdAt) | reverse | .[$keep:][].tagName' <<< "$releases")
+          {
+            echo "## ISO Release Retention (keep ${{ env.KEEP_RELEASES }})"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ -z "$to_delete" ]]; then
+            echo "- Nothing to prune" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          while IFS= read -r tag; do
+            [[ -n "$tag" ]] || continue
+            echo "[prune] deleting ${tag}"
+            gh release delete "$tag" --repo "${{ github.repository }}" --cleanup-tag -y
+            echo "- Deleted \`${tag}\`" >> "$GITHUB_STEP_SUMMARY"
+          done <<< "$to_delete"
