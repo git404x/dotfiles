@@ -15,7 +15,7 @@
 
 stdenv.mkDerivation rec {
   pname = "gamerun";
-  version = "1.4.0";
+  version = "1.5.0";
 
   src = ./.;
 
@@ -31,7 +31,9 @@ stdenv.mkDerivation rec {
 
     mkdir -p $out/lib/gamerun
     install -Dm644 src/config.sh $out/lib/gamerun/config.sh
+    install -Dm644 src/ui.sh $out/lib/gamerun/ui.sh
     install -Dm644 src/power.sh $out/lib/gamerun/power.sh
+    install -Dm644 src/log.sh $out/lib/gamerun/log.sh
     install -Dm644 src/launch.sh $out/lib/gamerun/launch.sh
     install -Dm644 src/bench.sh $out/lib/gamerun/bench.sh
 

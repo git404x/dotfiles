@@ -206,45 +206,129 @@ stop_watchdog() {
   flock -u 9 && exec 9>&-
 }
 
-status_watchdog() {
-  echo "=== Gamerun Power Status ==="
-  echo "Ryzenadj binary: $(find_ryzenadj)"
-  echo "SMU Access:      $(can_run_ryzenadj && echo "Direct (Privileged)" || echo "Restricted (Sandbox / User)")"
-  if [ -f "$pid_file" ]; then
-    local pid
-    pid=$(cat "$pid_file" 2>/dev/null || true)
-    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
-      echo "Watchdog state:  ACTIVE"
-      echo "Watchdog PID:    $pid"
-      echo "Active profile:  $(cat "$prof_file" 2>/dev/null || get_default_profile)"
-      echo "Poll interval:   ${poll_interval}s"
-    else
-      echo "Watchdog state:  INACTIVE"
-      echo "Active profile:  $(cat "$prof_file" 2>/dev/null || get_idle_profile)"
-    fi
+render_power_status() {
+  local live_mode="${1:-0}" interval="${2:-1}"
+  ui_init_colors
+  collect_snapshot
+
+  local badges="" alerts=""
+  if [ "${SNAP[wd_state]}" = "ACTIVE" ]; then
+    badges+="$(ui_badge "ACTIVE ${SNAP[wd_pid]} ${poll_interval}s" "${C_BOLD}${C_GREEN}") "
   else
-    echo "Watchdog state:  INACTIVE"
-    echo "Active profile:  $(cat "$prof_file" 2>/dev/null || get_idle_profile)"
+    badges+="$(ui_badge "IDLE" "$C_YELLOW") "
+  fi
+  badges+="$(ui_badge "${SNAP[profile]}" "${C_BOLD}${C_CYAN}") "
+  if [ "${SNAP[smu_ok]}" -eq 1 ]; then
+    badges+="$(ui_badge "${SNAP[smu_mode]}" "$C_GREEN")"
+  else
+    badges+="$(ui_badge "${SNAP[smu_mode]}" "$C_YELLOW")"
+  fi
+  [ "$live_mode" -eq 1 ] && badges+=" $(ui_badge "${SNAP[ts]}" "$C_DIM")"
+
+  if [ "${SNAP[alerts]}" != "none" ]; then
+    local a
+    IFS=, read -ra _alert_arr <<< "${SNAP[alerts]}"
+    for a in "${_alert_arr[@]}"; do
+      alerts+="$(ui_badge "${a//_/ }" "${C_BOLD}${C_RED}") "
+    done
   fi
 
-  local rbin
-  rbin="$(find_ryzenadj)"
-  if can_run_ryzenadj; then
-    "$rbin" -i 2>/dev/null | awk -F'|' '
-      /STAPM LIMIT/      { stapm_lim = $3 + 0 }
-      /STAPM VALUE/      { stapm_val = $3 + 0 }
-      /PPT LIMIT FAST/   { fast_lim = $3 + 0 }
-      /PPT VALUE FAST/   { fast_val = $3 + 0 }
-      /PPT LIMIT SLOW/   { slow_lim = $3 + 0 }
-      /PPT VALUE SLOW/   { slow_val = $3 + 0 }
-      /THM LIMIT CORE/   { temp_lim = $3 + 0 }
-      /THM VALUE CORE/   { temp_val = $3 + 0 }
-      END {
-        if (stapm_lim > 0) {
-          printf "Hardware Limits: STAPM: %.1fW | FAST: %.1fW | SLOW: %.1fW | TEMP: %.0f°C\n", stapm_lim, fast_lim, slow_lim, temp_lim
-          printf "Live SMU Power:  FAST: %.1fW | SLOW: %.1fW | STAPM: %.1fW | TEMP: %.1f°C\n", fast_val, slow_val, stapm_val, temp_val
-        }
-      }
-    '
+  printf '%sgamerun%s  %s' "$C_BOLD" "$C_RESET" "$badges"
+  [ -n "$alerts" ] && printf '  %s' "${alerts% }"
+  printf '\n\n'
+
+  ui_table_header
+  ui_rule
+
+  local pct col
+  if [ -n "${SNAP[STAPM_lim]:-}" ]; then
+    pct="$(ui_pct "${SNAP[STAPM_val]}" "${SNAP[STAPM_lim]}")"
+    ui_table_row "STAPM Power" "$(printf '%.1f W' "${SNAP[STAPM_val]}")" "$(printf '%.1f W' "${SNAP[STAPM_lim]}")" "$pct" "sustained pkg"
   fi
+  if [ -n "${SNAP[SLOW_lim]:-}" ]; then
+    pct="$(ui_pct "${SNAP[SLOW_val]}" "${SNAP[SLOW_lim]}")"
+    ui_table_row "Slow PPT" "$(printf '%.1f W' "${SNAP[SLOW_val]}")" "$(printf '%.1f W' "${SNAP[SLOW_lim]}")" "$pct" "avg boost"
+  fi
+  if [ -n "${SNAP[FAST_lim]:-}" ]; then
+    pct="$(ui_pct "${SNAP[FAST_val]}" "${SNAP[FAST_lim]}")"
+    ui_table_row "Fast PPT" "$(printf '%.1f W' "${SNAP[FAST_val]}")" "$(printf '%.1f W' "${SNAP[FAST_lim]}")" "$pct" "short burst"
+  fi
+  if [ -n "${SNAP[TDC_lim]:-}" ]; then
+    pct="$(ui_pct "${SNAP[TDC_val]}" "${SNAP[TDC_lim]}")"
+    ui_table_row "VRM TDC" "$(printf '%.1f A' "${SNAP[TDC_val]}")" "$(printf '%.1f A' "${SNAP[TDC_lim]}")" "$pct" "sustained vrm"
+  fi
+  if [ -n "${SNAP[EDC_lim]:-}" ]; then
+    pct="$(ui_pct "${SNAP[EDC_val]}" "${SNAP[EDC_lim]}")"
+    ui_table_row "VRM EDC" "$(printf '%.1f A' "${SNAP[EDC_val]}")" "$(printf '%.1f A' "${SNAP[EDC_lim]}")" "$pct" "peak vrm"
+  fi
+  if [ -n "${SNAP[TCTL_lim]:-}" ]; then
+    pct="$(ui_pct "${SNAP[TCTL_val]}" "${SNAP[TCTL_lim]}")"
+    ui_table_row "Core Temp" "$(printf '%.1f C' "${SNAP[TCTL_val]}")" "$(printf '%.1f C' "${SNAP[TCTL_lim]}")" "$pct" "smu tctl"
+  fi
+  if [ -n "${SNAP[acpitz_cur]:-}" ]; then
+    if [ "${SNAP[acpitz_crit]:-0}" -gt 0 ]; then
+      pct="$(ui_pct "${SNAP[acpitz_cur]}" "${SNAP[acpitz_crit]}")"
+      ui_table_row "ACPI Temp" "${SNAP[acpitz_cur]}.0 C" "${SNAP[acpitz_crit]}.0 C" "$pct" "bios kill trip"
+    else
+      ui_table_row "ACPI Temp" "${SNAP[acpitz_cur]}.0 C" "n/a" 0 "thermal zone" "$C_DIM"
+    fi
+  fi
+  if [ -n "${SNAP[sclk_cur]:-}" ]; then
+    pct="$(ui_pct "${SNAP[sclk_cur]}" "${SNAP[sclk_max]}")"
+    col="$( [ "$pct" -ge 70 ] && printf '%s' "$C_GREEN" || printf '%s' "$C_CYAN" )"
+    ui_table_row "GPU Clock" "${SNAP[sclk_cur]} MHz" "${SNAP[sclk_max]} MHz" "$pct" "sclk" "$col"
+  fi
+  if [ -n "${SNAP[mclk_cur]:-}" ]; then
+    pct="$(ui_pct "${SNAP[mclk_cur]}" "${SNAP[mclk_max]}")"
+    if [[ "${SNAP[alerts]}" == *"MCLK_LOW"* ]]; then
+      col="$C_RED"
+    elif [ "$pct" -ge 75 ]; then
+      col="$C_GREEN"
+    else
+      col="$C_YELLOW"
+    fi
+    ui_table_row "Mem Clock" "${SNAP[mclk_cur]} MHz" "${SNAP[mclk_max]} MHz" "$pct" "mclk" "$col"
+  fi
+  if [ -n "${SNAP[ram_tot]:-}" ]; then
+    pct="$(ui_pct "${SNAP[ram_used]}" "${SNAP[ram_tot]}")"
+    ui_table_row "System RAM" "${SNAP[ram_used]} MiB" "${SNAP[ram_tot]} MiB" "$pct" "used/total"
+  fi
+  if [ -n "${SNAP[zram_tot]:-}" ] && [ "${SNAP[zram_tot]}" -gt 0 ]; then
+    pct="$(ui_pct "${SNAP[zram_used]}" "${SNAP[zram_tot]}")"
+    ui_table_row "ZRAM Swap" "${SNAP[zram_used]} MiB" "${SNAP[zram_tot]} MiB" "$pct" "compressed"
+  fi
+
+  ui_rule
+  if [ "$live_mode" -eq 1 ]; then
+    printf '%sq quit  |  Ctrl+C stop  |  interval %ss  |  ryzenadj %s%s\n' \
+      "$C_DIM" "$interval" "${SNAP[smu_mode]}" "$C_RESET"
+  fi
+}
+
+status_watchdog() {
+  render_power_status 0 1
+}
+
+watch_status() {
+  local interval="${1:-1}" key="" frame=""
+  if ! [[ "$interval" =~ ^[0-9]+(\.[0-9]+)?$ ]] || [ -z "${interval//[0.]/}" ]; then
+    echo "[-] invalid watch interval '$interval' (expected positive number of seconds)" >&2
+    return 1
+  fi
+  if [ ! -t 1 ]; then
+    render_power_status 0 "$interval"
+    return 0
+  fi
+  trap 'ui_tui_exit' INT TERM EXIT
+  ui_tui_enter
+  while true; do
+    # Render complete frame off-screen first, then paint atomically (zero flicker)
+    frame="$(render_power_status 1 "$interval")"
+    ui_tui_paint "$frame"
+    if read -rsn1 -t "$interval" key 2>/dev/null; then
+      [ "$key" = "q" ] || [ "$key" = "Q" ] && break
+    fi
+  done
+  ui_tui_exit
+  trap - INT TERM EXIT
 }
