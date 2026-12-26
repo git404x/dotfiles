@@ -104,6 +104,13 @@ in
       example = "privacy";
     };
 
+    autoStart = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "Whether to automatically start the vcamd daemon on user login (false = on-demand only).";
+      example = false;
+    };
+
     hardwareControl = {
       enable = lib.mkOption {
         type = lib.types.bool;
@@ -201,8 +208,12 @@ in
       after = [
         "graphical-session.target"
         "pipewire.service"
+        "wireplumber.service"
       ];
-      wantedBy = [ "default.target" ];
+      wantedBy = lib.mkIf cfg.autoStart [ "default.target" ];
+      unitConfig = {
+        StartLimitIntervalSec = 0;
+      };
       environment = {
         VCAM_DEVICE = "/dev/video${toString cfg.deviceNr}";
         VCAM_WIDTH = toString cfg.width;
@@ -214,8 +225,8 @@ in
       };
       serviceConfig = {
         ExecStart = "${pkgs.vcam}/bin/vcamd";
-        Restart = "always";
-        RestartSec = "1s";
+        Restart = "on-failure";
+        RestartSec = "3s";
       };
     };
 

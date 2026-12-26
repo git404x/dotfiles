@@ -6,6 +6,7 @@
 
   services.vcam = {
     enable = true;
+    autoStart = false;
     blacklistOnBoot = true;
     deviceNr = 10;
     webcamLabel = "HD WebCam";
