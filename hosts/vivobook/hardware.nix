@@ -17,7 +17,10 @@
     "sd_mod"
   ];
   boot.initrd.kernelModules = [ "amdgpu" ];
-  boot.kernelModules = [ "kvm-amd" ];
+  boot.kernelModules = [
+    "kvm-amd"
+    "ntsync"
+  ];
   boot.blacklistedKernelModules = [
     "asus_armoury"
     "tpm"
@@ -30,6 +33,7 @@
   # microcode patches and hardware workarounds
   boot.kernelParams = [
     "amdgpu.noretry=0"
+    # Cap at C1 and disable MWAIT idle: Zen 1 Raven Ridge C2 + MWAIT hangs cores/desktop
     "processor.max_cstate=1"
     "idle=nomwait"
     "amdgpu.sg_display=0"
@@ -41,7 +45,14 @@
     # ~3.75GB (983040 * 4K pages) to prevent -ENOMEM context drops
     "ttm.pages_limit=983040"
     "ttm.page_pool_size=983040"
+
+    # Override defaults for RAM + zram-only swap
+    "transparent_hugepage=madvise"
+    "zswap.enabled=0"
   ];
+
+  # scale dynamically at desktop idle; GameMode boosts to performance while gaming
+  powerManagement.cpuFreqGovernor = "schedutil";
 
   # disable unconfigured power-profiles-daemon to prevent conflicts with ryzenadj
   services.power-profiles-daemon.enable = false;
