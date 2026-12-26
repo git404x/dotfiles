@@ -1,5 +1,8 @@
-{ pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
+let
+  c = config.lib.stylix.colors;
+in
 {
   programs.fuzzel = {
     enable = true;
@@ -7,7 +10,11 @@
       main = {
         # behaviour
         terminal = "${pkgs.foot}/bin/foot -e";
-        icons-enabled = "yes";
+        icons-enabled = "no";
+        render-workers = 4;
+        match-workers = 4;
+        delayed-filter-ms = 0;
+        delayed-filter-limit = 10000;
         fields = "filename,name,generic";
         password-character = "*";
         match-mode = "fzf";
@@ -26,12 +33,12 @@
         anchor = "center";
         x-margin = 10;
         y-margin = 10;
-        lines = 10;
-        width = 34;
+        lines = 8;
+        width = 36;
         tabs = 8;
-        "horizontal-pad" = 30;
-        "vertical-pad" = 20;
-        "inner-pad" = 10;
+        "horizontal-pad" = 24;
+        "vertical-pad" = 16;
+        "inner-pad" = 8;
 
         # window
         layer = "overlay";
@@ -40,14 +47,19 @@
         "enable-mouse" = "yes";
       };
 
+      colors = {
+        selection = lib.mkForce "${c.base02}cc";
+        border = lib.mkForce "${c.base03}cc";
+      };
+
       dmenu = {
         mode = "text";
         "exit-immediately-if-empty" = "no";
       };
 
       border = {
-        width = 2;
-        radius = 10;
+        width = 1;
+        radius = 8;
       };
     };
   };

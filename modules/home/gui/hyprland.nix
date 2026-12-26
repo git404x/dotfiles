@@ -1,9 +1,11 @@
 {
+  config,
   pkgs,
   hyprLib,
   ...
 }:
 let
+  c = config.lib.stylix.colors;
   cmdTerminal = "footclient";
   cmdLauncher = "fuzzel";
   cmdBrowser = "zen";
@@ -41,6 +43,8 @@ in
         QT_AUTO_SCREEN_SCALE_FACTOR = 1;
         MOZ_ENABLE_WAYLAND = 1;
         GDK_SCALE = 1;
+        # Disable ext-background-effect-v1 so compositor blur applies to GTK4
+        GDK_WAYLAND_DISABLE = "ext_background_effect_manager_v1";
       };
 
       onStart = [
@@ -70,9 +74,19 @@ in
 
       config = {
         general = {
-          gaps_in = 2;
-          gaps_out = 5;
-          border_size = 2;
+          gaps_in = 1;
+          gaps_out = 0;
+          border_size = 1;
+          col = {
+            active_border = {
+              colors = [
+                "rgba(${c.base0A}cc)"
+                "rgba(${c.base04}99)"
+              ];
+              angle = 45;
+            };
+            inactive_border = "rgba(${c.base02}88)";
+          };
           layout = "dwindle";
           resize_on_border = true;
           allow_tearing = true;
@@ -87,31 +101,39 @@ in
         };
 
         decoration = {
-          rounding = 8;
-          rounding_power = 4.0;
+          rounding = 5;
+          rounding_power = 2.5;
 
-          active_opacity = 0.95;
-          inactive_opacity = 0.85;
+          active_opacity = 0.94;
+          inactive_opacity = 0.87;
           fullscreen_opacity = 1.0;
 
           dim_modal = true;
-          dim_inactive = false;
-          dim_strength = 0.2;
+          dim_inactive = true;
+          dim_strength = 0.10;
           dim_special = 0.4;
           dim_around = 0.8;
 
+          shadow = {
+            enabled = true;
+            range = 10;
+            render_power = 3;
+            color = "rgba(${c.base00}80)";
+          };
+
           blur = {
             enabled = true;
-            size = 8;
-            passes = 3;
+            size = 5;
+            passes = 2;
             new_optimizations = true;
             xray = true;
             ignore_opacity = true;
+            special = false;
             contrast = 0.90;
-            brightness = 0.85;
-            vibrancy = 0.30;
-            vibrancy_darkness = 0.20;
-            noise = 0.0117;
+            brightness = 0.72;
+            vibrancy = 0.22;
+            vibrancy_darkness = 0.10;
+            noise = 0.0;
           };
         };
 
@@ -134,6 +156,7 @@ in
         };
 
         misc = {
+          background_color = "rgb(${c.base00})";
           force_default_wallpaper = 0;
           disable_hyprland_logo = true;
           disable_splash_rendering = true;
@@ -152,27 +175,31 @@ in
       };
 
       curve = [
-        [ "fluid" 0.05 0.9 0.1 1.05 ]
+        [ "easeOutExpo" 0.16 1.0 0.3 1.0 ]
+        [ "easeOutQuint" 0.22 1.0 0.36 1.0 ]
+        [ "fluid" 0.16 0.96 0.24 1.02 ]
         [ "smoothOut" 0.36 0.0 0.66 (-0.56) ]
         [ "smoothIn" 0.25 1.0 0.5 1.0 ]
-        [ "snappy" 0.05 0.9 0.1 1.1 ]
+        [ "snappy" 0.12 0.95 0.18 1.04 ]
         [ "md3_decel" 0.05 0.7 0.1 1.0 ]
-        [ "overshot" 0.05 0.9 0.1 1.1 ]
+        [ "overshot" 0.14 0.88 0.22 1.08 ]
         [ "crazy" 0.68 (-0.55) 0.265 1.55 ]
         [ "jiggle" 0.1 1.1 0.1 1.1 ]
-        [ "linear" 1.0 1.0 1.0 1.0 ]
+        [ "linear" 0.0 0.0 1.0 1.0 ]
       ];
 
       animation = [
-        [ "windows" true 4 "fluid" "popin 70%" ]
-        [ "windowsOut" true 4 "fluid" "popin 70%" ]
-        [ "windowsIn" true 4 "fluid" "popin 70%" ]
-        [ "windowsMove" true 4 "fluid" ]
-        [ "workspaces" true 4 "fluid" "slide" ]
-        [ "specialWorkspace" true 4 "fluid" "slidefadevert" ]
-        [ "border" true 10 "default" ]
-        [ "borderangle" true 30 "linear" "loop" ]
-        [ "fade" true 4 "default" ]
+        [ "windows" true 1.8 "easeOutExpo" "popin 88%" ]
+        [ "windowsIn" true 1.8 "easeOutExpo" "popin 88%" ]
+        [ "windowsOut" true 1.4 "easeOutQuint" "popin 90%" ]
+        [ "windowsMove" true 1.8 "easeOutExpo" ]
+        [ "workspaces" true 2.0 "easeOutExpo" "slide" ]
+        [ "specialWorkspace" true 1.8 "easeOutExpo" "slidefadevert 15%" ]
+        [ "layersIn" true 1.2 "easeOutExpo" ]
+        [ "layersOut" true 1.0 "easeOutQuint" ]
+        [ "fade" true 1.5 "easeOutQuint" ]
+        [ "border" true 1.5 "easeOutQuint" ]
+        [ "borderangle" false 30 "linear" "once" ]
       ];
 
       workspaces = {
@@ -185,6 +212,7 @@ in
         # System
         [ "mainMod" "Q" "window.close()" ]
         [ "mainMod" "F" "window.fullscreen()" ]
+        [ "mainMod" "W" "exec_cmd('systemctl --user kill -s SIGUSR1 waybar.service')" ]
         [ "mainMod" "G" "layout('togglegroup')" ]
         [ "mainMod" "T" "layout('togglesplit')" ]
         [ "shiftMod" "P" "window.pseudo()" ]
@@ -271,23 +299,39 @@ in
 
       window_rule =
         let
-          browserPattern = "(firefox|librewolf|zen|zen-beta|chromium|brave-browser)";
+          browserPattern = "(firefox|librewolf|zen|zen-beta|zen-twilight|chromium|chromium-browser|brave-browser|brave-origin|brave-.*|org\\.qutebrowser\\.qutebrowser)";
         in
         [
           {
             name = "DefaultFloating";
             match.class = "^()$";
+            match.title = "^(.+)$";
             float = true;
             center = true;
-            size = "(monitor_w*0.50) (monitor_h*0.50)";
+            size = "(monitor_w*0.55) (monitor_h*0.55)";
+          }
+          {
+            name = "ModalDialogs";
+            match.modal = true;
+            float = true;
+            center = true;
+          }
+          {
+            name = "FileManagersAndPortals";
+            match.class = "^((org\\.gnome\\.Nautilus)|(org\\.gnome\\.FileRoller)|(file-roller)|(nemo)|(thunar)|(pcmanfm(-qt)?)|(xdg-desktop-portal-(gtk|gnome))|(org\\.freedesktop\\.impl\\.portal\\.desktop\\.(gtk|gnome))|(hyprland-file-picker))$";
+            float = true;
+            center = true;
+            size = "(monitor_w*0.66) (monitor_h*0.72)";
+            suppress_event = "maximize fullscreen";
           }
           {
             name = "PictureInPicture";
             match.class = "^${browserPattern}$";
-            match.title = "^(Picture-in-Picture)$";
+            match.title = "^(Picture-in-Picture|Picture in picture)$";
             float = true;
-            move = "(monitor_w-window_w-20) 20";
-            size = "(monitor_w*0.40) (monitor_h*0.40)";
+            pin = true;
+            size = "(monitor_w*0.32) (monitor_h*0.32)";
+            move = "(monitor_w-window_w-16) (monitor_h-window_h-16)";
           }
           {
             name = "BrowserLibrary";
@@ -295,31 +339,46 @@ in
             match.title = "^(Library)$";
             float = true;
             center = true;
-            size = "(monitor_w*0.60) (monitor_h*0.60)";
+            size = "(monitor_w*0.65) (monitor_h*0.70)";
           }
           {
             name = "BrowserExtensions";
             match.class = "^${browserPattern}$";
-            match.title = "^((Extension:.*)|(moz-extension://.*))$";
+            match.title = "^((Extension:.*)|(moz-extension://.*)|(Bitwarden.*))$";
             float = true;
             center = true;
-            size = "(monitor_w*0.30) (monitor_h*0.60)";
+            size = "(monitor_w*0.35) (monitor_h*0.65)";
           }
           {
             name = "FileDialogs";
-            match.class = "^((${browserPattern})|(xdg-desktop-portal-gtk.*)|(.*Telegram.*))$";
-            match.title = "^($|(Opening)(.*)|(Open Files)|(All Files)|(.*save.*)|(Save.*))$";
+            match.class = "^((${browserPattern})|(org\\.telegram\\.desktop))$";
+            match.title = "^((Opening.*)|(Open File.*)|(Open Folder.*)|(Open.*Files?)|(Select.*)|(Save.*)|(.*Save As.*)|(All Files)|(File Upload)|(Choose.*)|(Enter name.*))$";
             suppress_event = "maximize fullscreen";
             float = true;
             center = true;
-            size = "(monitor_w*0.50) (monitor_h*0.50)";
+            size = "(monitor_w*0.62) (monitor_h*0.68)";
+          }
+          {
+            name = "TelegramMedia";
+            match.class = "^(org\\.telegram\\.desktop)$";
+            match.title = "^(Media viewer)$";
+            float = true;
+            center = true;
+            size = "(monitor_w*0.80) (monitor_h*0.82)";
+          }
+          {
+            name = "AuthDialogs";
+            match.class = "^((.*polkit-gnome.*)|(gcr-prompter)|(.*pinentry.*))$";
+            float = true;
+            center = true;
+            stay_focused = true;
           }
           {
             name = "SystemTools";
-            match.class = "^((.*blueman-manager.*)|(.*pavucontrol.*)|(.*nm-applet.*)|(.*nm-connection-editor.*))$";
+            match.class = "^((.*blueman-(manager|adapters).*)|(.*pavucontrol.*)|(org\\.pulseaudio\\.pavucontrol)|(.*nm-applet.*)|(.*nm-connection-editor.*)|(.*kvantummanager.*)|(.*qt[56]ct.*)|(org\\.gnome\\.Calculator)|(org\\.gnome\\.DiskUtility)|(org\\.gnome\\.SystemMonitor))$";
             float = true;
             center = true;
-            size = "(monitor_w*0.40) (monitor_h*0.60)";
+            size = "(monitor_w*0.64) (monitor_h*0.70)";
             suppress_event = "maximize fullscreen";
           }
           {
@@ -328,7 +387,7 @@ in
             match.initial_title = "^(GParted)$";
             float = true;
             center = true;
-            size = "(monitor_w*0.60) (monitor_h*0.60)";
+            size = "(monitor_w*0.68) (monitor_h*0.72)";
             suppress_event = "maximize fullscreen";
           }
           {
@@ -336,7 +395,9 @@ in
             match.class = "^(.*mpv.*|.*imv.*|.*vlc.*|org.gnome.Loupe)$";
             float = true;
             center = true;
-            size = "(monitor_w*0.60) (monitor_h*0.60)";
+            opaque = true;
+            no_blur = true;
+            size = "(monitor_w*0.68) (monitor_h*0.72)";
             suppress_event = "maximize";
           }
           {
@@ -344,6 +405,14 @@ in
             match.class = "^(steam)$";
             match.title = "^(Steam)$";
             maximize = true;
+            opaque = true;
+            no_blur = true;
+            content = "game";
+            immediate = true;
+          }
+          {
+            name = "Games";
+            match.class = "^(steam_app_.*|gamescope)$";
             opaque = true;
             no_blur = true;
             content = "game";
@@ -363,15 +432,14 @@ in
         {
           name = "Bar";
           match.namespace = "^(waybar)$";
-          blur = true;
-          ignore_alpha = 0;
-          animation = "slide";
+          blur = false;
+          no_anim = true;
         }
         {
           name = "Notifications";
           match.namespace = "^(notifications)$";
           blur = true;
-          ignore_alpha = 0;
+          ignore_alpha = 0.2;
           animation = "slide";
         }
         {
@@ -379,8 +447,8 @@ in
           match.namespace = "^(launcher|fuzzel|wofi|rofi|logout_dialog|wlogout|powermenu)$";
           blur = true;
           dim_around = true;
-          ignore_alpha = 0;
-          animation = "slide";
+          ignore_alpha = 0.2;
+          animation = "popin 92%";
         }
       ];
     };
