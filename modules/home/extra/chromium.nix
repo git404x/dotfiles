@@ -18,6 +18,7 @@
       "--no-pings"
 
       # UX strictness
+      "--gtk-version=4"
       "--no-default-browser-check"
       "--extension-mime-request-handling=always-prompt-for-install"
     ];

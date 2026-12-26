@@ -68,6 +68,29 @@ return {
     },
   },
 
+  gruvbox_tn_dark = {
+    name = "gruvbox_tn_dark",
+    polarity = "dark",
+    colors = {
+      base00 = "#0E0D0C",
+      base01 = "#1A1715",
+      base02 = "#2D2722",
+      base03 = "#665C54",
+      base04 = "#A89984",
+      base05 = "#E2CCA9",
+      base06 = "#EBDBB2",
+      base07 = "#FBF1C7",
+      base08 = "#EA6962",
+      base09 = "#E78A4E",
+      base0A = "#D8A657",
+      base0B = "#A9B665",
+      base0C = "#89B482",
+      base0D = "#7DAEA3",
+      base0E = "#D3869B",
+      base0F = "#BD6F3E",
+    },
+  },
+
   gruvbox_light = {
     name = "gruvbox_light",
     polarity = "light",

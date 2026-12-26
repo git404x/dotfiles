@@ -5,27 +5,34 @@
     enable = true;
     autoEnable = true;
 
+    # Gruvbox Dark tuned for 1366x768 TN panel: deep charcoal base without
+    # pure-#000000 crushing, clear surface separation, warm muted accents
     base16Scheme = {
-      base00 = "#050705";
-      base01 = "#0A0D0A";
-      base02 = "#154630";
-      base03 = "#5A7A5A";
-      base04 = "#7A9A8A";
-      base05 = "#D4D4D4";
-      base06 = "#E5E5E5";
-      base07 = "#FFFFFF";
-      base08 = "#FF6666";
-      base09 = "#D4A574";
-      base0A = "#FFEE58";
-      base0B = "#00DD88";
-      base0C = "#7DD3C0";
-      base0D = "#4FA8D8";
-      base0E = "#A78BFA";
-      base0F = "#83A1CD";
+      base00 = "#0E0D0C";
+      base01 = "#1A1715";
+      base02 = "#2D2722";
+      base03 = "#665C54";
+      base04 = "#A89984";
+      base05 = "#E2CCA9";
+      base06 = "#EBDBB2";
+      base07 = "#FBF1C7";
+      base08 = "#EA6962";
+      base09 = "#E78A4E";
+      base0A = "#D8A657";
+      base0B = "#A9B665";
+      base0C = "#89B482";
+      base0D = "#7DAEA3";
+      base0E = "#D3869B";
+      base0F = "#BD6F3E";
     };
 
     polarity = "dark";
-    image = "${dotfiles}/backgrounds/zoro.png";
+    image = "${dotfiles}/backgrounds/default.jpg";
+
+    opacity = {
+      terminal = 0.91;
+      popups = 0.78;
+    };
 
     fonts = {
       serif = {

@@ -9,6 +9,9 @@
       { id = "nngceckbapebfimnlniiiahkandclblb"; } # Bitwarden
     ];
     commandLineArgs = [
+      "--enable-features=WaylandWindowDecorations"
+      "--enable-wayland-ime"
+      "--gtk-version=4"
       "--disable-search-engine-collection"
       "--disable-sync"
       "--no-pings"

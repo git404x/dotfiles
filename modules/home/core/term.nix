@@ -1,5 +1,10 @@
 { ... }:
 {
+  programs.alacritty = {
+    enable = true;
+    package = null;
+  };
+
   programs.foot = {
     enable = true;
     server.enable = true;
@@ -10,6 +15,7 @@
       };
       scrollback.lines = 10000;
       mouse.hide-when-typing = "yes";
+      colors-dark.blur = "yes";
     };
   };
 }
