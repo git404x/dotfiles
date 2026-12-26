@@ -17,7 +17,10 @@
     "sd_mod"
   ];
   boot.initrd.kernelModules = [ "amdgpu" ];
-  boot.kernelModules = [ "kvm-amd" ];
+  boot.kernelModules = [
+    "kvm-amd"
+    "ntsync"
+  ];
   boot.blacklistedKernelModules = [
     "asus_armoury"
     "tpm"
@@ -41,6 +44,10 @@
     # ~3.75GB (983040 * 4K pages) to prevent -ENOMEM context drops
     "ttm.pages_limit=983040"
     "ttm.page_pool_size=983040"
+
+    # Override defaults for RAM + zram-only swap
+    "transparent_hugepage=madvise"
+    "zswap.enabled=0"
   ];
 
   # disable unconfigured power-profiles-daemon to prevent conflicts with ryzenadj

@@ -7,9 +7,10 @@
 
 {
   # kernel
-  boot.kernelPackages = pkgs.linuxPackages_zen;
+  boot.kernelPackages = pkgs.linuxPackages_cachyos-bore;
   boot.kernel.sysctl = {
-    "kernel.sysrq" = 176;
+    # REISUB only: R(4) + S(16) + U(32) + E/I(64) + B(128) = 244 (keeps log/dump/rtnice disabled)
+    "kernel.sysrq" = 244;
     "vm.swappiness" = 180;
     "vm.page-cluster" = 0;
     "vm.watermark_boost_factor" = 0;
