@@ -104,6 +104,13 @@ in
       example = "privacy";
     };
 
+    autoStart = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "Whether to automatically start the vcamd daemon on user login (false = on-demand only).";
+      example = false;
+    };
+
     hardwareControl = {
       enable = lib.mkOption {
         type = lib.types.bool;
@@ -203,7 +210,7 @@ in
         "pipewire.service"
         "wireplumber.service"
       ];
-      wantedBy = [ "default.target" ];
+      wantedBy = lib.mkIf cfg.autoStart [ "default.target" ];
       unitConfig = {
         StartLimitIntervalSec = 0;
       };
@@ -218,7 +225,7 @@ in
       };
       serviceConfig = {
         ExecStart = "${pkgs.vcam}/bin/vcamd";
-        Restart = "always";
+        Restart = "on-failure";
         RestartSec = "3s";
       };
     };

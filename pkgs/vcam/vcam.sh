@@ -23,19 +23,46 @@ notify() {
   fi
 }
 
+is_daemon_active() {
+  systemctl --user is-active "$UNIT" >/dev/null 2>&1
+}
+
+is_audio_active() {
+  local pid=""
+  [ -s "$PID_FILE" ] || return 1
+  pid=$(<"$PID_FILE")
+  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+    return 0
+  fi
+  rm -f "$PID_FILE" 2>/dev/null || true
+  return 1
+}
+
+stop_daemon() {
+  kill_audio
+  if is_daemon_active; then
+    systemctl --user stop "$UNIT" >/dev/null 2>&1 || true
+  fi
+  notify low "Virtual Camera" "Daemon Stopped (0% CPU)"
+}
+
 send_ipc() {
-  local cmd="$*"
-  if [ ! -S "$SOCK" ]; then
-    if systemctl --user is-active "$UNIT" >/dev/null 2>&1; then
-      sleep 0.2
-    elif systemctl --user is-enabled "$UNIT" >/dev/null 2>&1; then
+  local cmd="$1"
+  local auto_start="${2:-1}"
+
+  if [ ! -S "$SOCK" ] && [ "$auto_start" = "1" ]; then
+    if ! is_daemon_active; then
       systemctl --user start "$UNIT" >/dev/null 2>&1 || true
-      sleep 0.4
     fi
+    local _i
+    for ((_i = 0; _i < 40; _i++)); do
+      [ -S "$SOCK" ] && break
+      sleep 0.05
+    done
   fi
 
   if [ ! -S "$SOCK" ]; then
-    echo '{"ok":false,"err":"vcamd daemon socket not available"}'
+    echo '{"ok":false,"err":"vcamd daemon not running"}'
     return 0
   fi
 
@@ -254,8 +281,8 @@ hw_disable() {
     return 0
   fi
 
-  # switch virtual camera to privacy noise first so hardware node is released
-  send_ipc "feed privacy" >/dev/null 2>&1 || true
+  # switch running virtual camera to privacy noise first so hardware node is released
+  send_ipc "feed privacy" 0 >/dev/null 2>&1 || true
   sleep 0.1
 
   local res=0
@@ -300,7 +327,7 @@ hw_toggle() {
 
   local res=0
   if hw_is_active; then
-    send_ipc "feed privacy" >/dev/null 2>&1 || true
+    send_ipc "feed privacy" 0 >/dev/null 2>&1 || true
     sleep 0.1
     if hw_control disable; then
       notify low "Camera" "Hardware Disabled"
@@ -368,6 +395,9 @@ apply_preset() {
     off)
       set_feed_black
       set_mic_mute
+      ;;
+    stop)
+      stop_daemon
       ;;
     *)
       echo "unknown preset '$preset'" >&2
@@ -444,6 +474,7 @@ gui_menu_presets() {
     "glitch: digital glitch + crt noise"
     "shapes: retro shapes + crt noise"
     "off: blackout + mute"
+    "stop: shutdown daemon & mic (0% cpu)"
     "< back"
   )
   local sel
@@ -459,6 +490,7 @@ gui_menu_presets() {
     "glitch:"*) apply_preset glitch ;;
     "shapes:"*) apply_preset shapes ;;
     "off:"*) apply_preset off ;;
+    "stop:"*) stop_daemon ;;
     "< back") gui_main ;;
   esac
 }
@@ -541,6 +573,7 @@ gui_main() {
     "microphone feeds"
     "hardware power"
     "diagnostic test bench"
+    "stop daemon (0% cpu)"
     "status"
   )
   local sel
@@ -553,9 +586,10 @@ gui_main() {
     "microphone feeds") gui_menu_mics ;;
     "hardware power") gui_menu_hw ;;
     "diagnostic test bench") launch_test_bench ;;
+    "stop daemon (0% cpu)") stop_daemon ;;
     "status")
       local st
-      st=$(send_ipc "status")
+      st=$(send_ipc "status" 0)
       local feed dev res
       feed=$(printf '%s' "$st" | field '.feed')
       dev=$(printf '%s' "$st" | field '.device')
@@ -567,15 +601,22 @@ gui_main() {
 
 show_status() {
   local st
-  st=$(send_ipc "status")
-  local feed dev res
+  st=$(send_ipc "status" 0)
+  local feed dev res status_str
   feed=$(printf '%s' "$st" | field '.feed')
   dev=$(printf '%s' "$st" | field '.device')
   res=$(printf '%s' "$st" | field '.resolution')
+  if [ -n "$feed" ]; then
+    status_str="Active"
+  elif is_daemon_active; then
+    status_str="Starting"
+  else
+    status_str="Stopped (idle 0% CPU)"
+  fi
 
   cat <<EOF
 Virtual Camera:
-  Status:     $([ -n "$feed" ] && echo "Active" || echo "Offline")
+  Status:     $status_str
   Feed:       ${feed:-none}
   Device:     ${dev:-none}
   Resolution: ${res:-none}
@@ -583,7 +624,7 @@ Virtual Camera:
 Virtual Microphone:
   Source:     $MIC_SOURCE
   Sink:       $MIC_SINK
-  Mode:       $([ -f "$PID_FILE" ] && echo "Streaming" || echo "Idle/Muted")
+  Mode:       $(is_audio_active && echo "Streaming" || echo "Idle/Muted")
 
 Hardware Camera:
   Driver:     $(lsmod | grep "uvcvideo" >/dev/null 2>&1 && echo "Loaded" || echo "Unloaded")
@@ -602,10 +643,11 @@ options:
   -s, --status               show human-readable status
   -f, --feed <target>        switch video feed (real|privacy|glitch|crt|bars|shapes|black|file <path>)
   -m, --mic <mode>           switch microphone (real|crt|stub|video <path>|mute)
-  -p, --preset <name>        apply preset (live|stealth|playback|privacy|crt|glitch|shapes|off)
+  -p, --preset <name>        apply preset (live|stealth|playback|privacy|crt|glitch|shapes|off|stop)
   -t, --test                 launch web diagnostic test bench (default: http://localhost:8090)
   --test-stop                stop diagnostic test bench server
   --hw <action>              hardware camera control (toggle|enable|disable)
+  --stop                     stop daemon & audio loops (idle 0% cpu)
   -d, --daemon <action>      daemon management (start|stop|restart|log)
   -h, --help                 show this help
 EOF
@@ -633,7 +675,7 @@ while [ $# -gt 0 ]; do
     -s|--status|status)
       shift
       if [ "${1:-}" = "--json" ] || [ "${1:-}" = "-j" ]; then
-        send_ipc "status"
+        send_ipc "status" 0
       else
         show_status
       fi
@@ -700,11 +742,16 @@ while [ $# -gt 0 ]; do
       esac
       exit 0
       ;;
+    --stop|stop)
+      stop_daemon
+      exit 0
+      ;;
     -d|--daemon|daemon)
       shift
       [ $# -eq 0 ] && { echo "error: specify start, stop, restart, or log" >&2; exit 1; }
       case "$1" in
-        start|stop|restart) systemctl --user "$1" "$UNIT" ;;
+        start|restart) systemctl --user "$1" "$UNIT" ;;
+        stop) stop_daemon ;;
         log) journalctl --user -fu "$UNIT" ;;
         *) echo "unknown daemon action '$1'" >&2; exit 1 ;;
       esac
