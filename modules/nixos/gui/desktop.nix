@@ -21,17 +21,30 @@ in
     enable = true;
     xdgOpenUsePortal = true;
     config = {
-      common.default = [
-        "hyprland"
-        "gtk"
-      ];
-      hyprland.default = [
-        "hyprland"
-        "gtk"
-      ];
+      common = {
+        default = [
+          "hyprland"
+          "gtk"
+        ];
+        "org.freedesktop.impl.portal.FileChooser" = [
+          "gnome"
+          "gtk"
+        ];
+      };
+      hyprland = {
+        default = [
+          "hyprland"
+          "gtk"
+        ];
+        "org.freedesktop.impl.portal.FileChooser" = [
+          "gnome"
+          "gtk"
+        ];
+      };
     };
     extraPortals = [
-      pkgs.xdg-desktop-portal-gtk # for GTK file pickers
+      pkgs.xdg-desktop-portal-gtk
+      pkgs.xdg-desktop-portal-gnome
     ];
   };
 

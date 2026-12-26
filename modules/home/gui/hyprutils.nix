@@ -13,7 +13,7 @@ in
   services.hyprpaper.enable = true;
 
   # idle daemon
-  services.hypridle.enable = true;
+  services.hypridle.enable = false;
 
   # lockscreen
   programs.hyprlock = {
@@ -31,7 +31,7 @@ in
       background = {
         monitor = "";
         path = "${config.stylix.image}";
-        color = "${c.base00}";
+        color = "rgb(${c.base00})";
         blur_passes = 2;
         contrast = 0.90;
         brightness = 0.40;

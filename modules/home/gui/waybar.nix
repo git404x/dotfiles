@@ -13,8 +13,8 @@ in
       mainBar = {
         layer = "bottom";
         position = "top";
-        height = 34;
-        margin = "2 2 2 2"; # Top Right Bottom Left
+        height = 30;
+        margin = "0 0 0 0"; # Top Right Bottom Left
         exclusive = true;
         passthrough = false;
 
@@ -137,7 +137,7 @@ in
     style = ''
       * {
         font-family: "${waybarFont}", "JetBrainsMono NF", "GeistMono NF";
-        font-size: 14px;
+        font-size: 13px;
         font-weight: 600;
         min-height: 12px;
         border: none;
@@ -147,11 +147,13 @@ in
       window#waybar {
         background-color: ${c.base00};
         color: ${c.base05};
+        border-radius: 0px;
         transition: background-color 0.5s;
       }
 
       window#waybar.empty {
         background-color: ${c.base00};
+        border-radius: 0px;
       }
 
       tooltip {
@@ -170,8 +172,9 @@ in
       #sysinfo,
       #taskbar {
         background: ${c.base01};
+        border-bottom: 1px solid ${c.base02};
         padding: 0px 8px;
-        margin: 4px;
+        margin: 3px 3px;
         border-radius: 8px;
       }
 
@@ -187,6 +190,10 @@ in
       }
 
       /* Workspaces */
+      #workspaces {
+        padding: 0px 4px;
+      }
+
       #workspaces button {
         color: ${c.base05};
         padding: 0px 2px;
