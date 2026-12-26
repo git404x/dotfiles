@@ -24,7 +24,6 @@ in
         plugin = minimal-tmux-status;
         extraConfig = ''
           bind-key b set-option status # toggle statusbar
-          set -g @plugin 'niksingh710/minimal-tmux-status'
           set -g @minimal-tmux-indicator false
         '' + lib.optionalString hasStylix ''
           set -g @minimal-tmux-fg "${c.base00}"
@@ -34,6 +33,7 @@ in
     ];
 
     extraConfig = ''
+      set -ag terminal-overrides ",xterm-256color:RGB"
       set-window-option -g automatic-rename on
       set-option -g renumber-windows on
       setw -g pane-base-index 1

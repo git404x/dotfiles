@@ -14,7 +14,7 @@ return {
     local notify = require("notify")
 
     notify.setup({
-      background_colour = "#050705", -- OLED black
+      background_colour = "#0E0D0C",
       timeout = 3000, -- disappear after 3 seconds
       max_width = 60,
       max_height = 10,

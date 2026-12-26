@@ -7,6 +7,7 @@
 
   stylix.targets = {
     qt.enable = true;
+    hyprland.enable = false;
     hyprlock.enable = false;
     waybar.enable = false;
     neovim.enable = false;

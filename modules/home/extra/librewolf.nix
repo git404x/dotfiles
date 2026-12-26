@@ -2,7 +2,10 @@
 
 {
 
-  stylix.targets.librewolf.profileNames = [ "default" ];
+  stylix.targets.librewolf = {
+    profileNames = [ "default" ];
+    firefoxGnomeTheme.enable = true;
+  };
   programs.librewolf = {
     enable = true;
     profiles = {
