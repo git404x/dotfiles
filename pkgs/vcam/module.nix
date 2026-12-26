@@ -201,8 +201,12 @@ in
       after = [
         "graphical-session.target"
         "pipewire.service"
+        "wireplumber.service"
       ];
       wantedBy = [ "default.target" ];
+      unitConfig = {
+        StartLimitIntervalSec = 0;
+      };
       environment = {
         VCAM_DEVICE = "/dev/video${toString cfg.deviceNr}";
         VCAM_WIDTH = toString cfg.width;
@@ -215,7 +219,7 @@ in
       serviceConfig = {
         ExecStart = "${pkgs.vcam}/bin/vcamd";
         Restart = "always";
-        RestartSec = "1s";
+        RestartSec = "3s";
       };
     };
 
