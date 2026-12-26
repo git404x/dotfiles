@@ -55,44 +55,8 @@ let
     };
   };
 
-  defaultPresets = {
-    cool = {
-      stapm = 10;
-      fast = 12;
-      slow = 10;
-      vrm = 25;
-      vrmmax = 30;
-      temp = 70;
-      desc = "Quiet & cool operation";
-    };
-    balanced = {
-      stapm = 15;
-      fast = 18;
-      slow = 15;
-      vrm = 30;
-      vrmmax = 40;
-      temp = 80;
-      desc = "Balanced everyday stock";
-    };
-    performance = {
-      stapm = 18;
-      fast = 22;
-      slow = 18;
-      vrm = 35;
-      vrmmax = 45;
-      temp = 85;
-      desc = "Sustained gaming performance";
-    };
-    max = {
-      stapm = 20;
-      fast = 24;
-      slow = 20;
-      vrm = 35;
-      vrmmax = 45;
-      temp = 88;
-      desc = "Maximum APU envelope";
-    };
-  };
+  profilesJson = builtins.fromJSON (builtins.readFile ./profiles.json);
+  defaultPresets = profilesJson.profiles;
 in
 {
   options.services.gamerun = {
@@ -133,7 +97,7 @@ in
 
     pollInterval = lib.mkOption {
       type = lib.types.int;
-      default = 5;
+      default = profilesJson.poll_interval;
       description = "Watchdog refresh interval in seconds to defeat firmware/EC throttle resets.";
       example = 5;
     };
@@ -150,14 +114,14 @@ in
     profiles = {
       default = lib.mkOption {
         type = lib.types.str;
-        default = "performance";
+        default = profilesJson.default;
         description = "Default APU power profile applied when none is explicitly specified in launch options.";
         example = "performance";
       };
 
       stock = lib.mkOption {
         type = lib.types.str;
-        default = "balanced";
+        default = profilesJson.stock;
         description = "Stock baseline profile restored when game terminates or watchdog is stopped.";
         example = "balanced";
       };
@@ -167,6 +131,13 @@ in
         default = defaultPresets;
         description = "Declarative hardware power profiles specifications exported to /etc/gamerun/profiles.json.";
       };
+    };
+
+    resolutions = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      default = profilesJson.resolutions;
+      description = "Declarative Gamescope resolution shorthand presets (e.g. '720' = '1280x720').";
+      example = { "720" = "1280x720"; };
     };
   };
 
@@ -182,6 +153,7 @@ in
         default = cfg.profiles.default;
         stock = cfg.profiles.stock;
         poll_interval = cfg.pollInterval;
+        resolutions = cfg.resolutions;
         profiles = cfg.profiles.presets;
       };
     };

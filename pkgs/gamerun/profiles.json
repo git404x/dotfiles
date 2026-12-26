@@ -2,6 +2,19 @@
   "default": "performance",
   "stock": "balanced",
   "poll_interval": 5,
+  "resolutions": {
+    "480": "854x480",
+    "540": "960x540",
+    "576": "1024x576",
+    "648": "1152x648",
+    "720": "1280x720",
+    "768": "1366x768",
+    "900": "1600x900",
+    "1080": "1920x1080",
+    "1440": "2560x1440",
+    "2160": "3840x2160",
+    "4k": "3840x2160"
+  },
   "profiles": {
     "cool": {
       "stapm": 10,
@@ -10,34 +23,43 @@
       "vrm": 25,
       "vrmmax": 30,
       "temp": 70,
-      "desc": "Quiet & cool operation"
+      "desc": "Quiet & cool low-power operation"
     },
     "balanced": {
-      "stapm": 15,
-      "fast": 18,
+      "stapm": 14,
+      "fast": 17,
       "slow": 15,
       "vrm": 30,
       "vrmmax": 40,
       "temp": 80,
-      "desc": "Balanced everyday stock"
+      "desc": "Everyday stock baseline (up to 80C)"
     },
     "performance": {
-      "stapm": 18,
-      "fast": 22,
+      "stapm": 17,
+      "fast": 21,
       "slow": 18,
-      "vrm": 35,
-      "vrmmax": 45,
-      "temp": 85,
-      "desc": "Sustained gaming performance"
+      "vrm": 36,
+      "vrmmax": 46,
+      "temp": 90,
+      "desc": "Measured gaming sweet spot (keeps mclk high <90C)"
     },
-    "max": {
-      "stapm": 20,
+    "high": {
+      "stapm": 19,
       "fast": 24,
       "slow": 20,
-      "vrm": 35,
-      "vrmmax": 45,
-      "temp": 88,
-      "desc": "Maximum APU envelope"
+      "vrm": 38,
+      "vrmmax": 48,
+      "temp": 91,
+      "desc": "Higher sustained envelope (up to 91C)"
+    },
+    "max": {
+      "stapm": 22,
+      "fast": 26,
+      "slow": 25,
+      "vrm": 40,
+      "vrmmax": 50,
+      "temp": 92,
+      "desc": "Post-repaste peak envelope (up to 92C; watch acpitz)"
     }
   }
 }

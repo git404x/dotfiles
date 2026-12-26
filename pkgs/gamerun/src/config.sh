@@ -6,6 +6,9 @@ find_profiles_json() {
     "${GAMERUN_PROFILES:-}"
     "${XDG_CONFIG_HOME:-$HOME/.config}/gamerun/profiles.json"
     "/etc/gamerun/profiles.json"
+    "/etc/static/gamerun/profiles.json"
+    "/.host-etc/static/gamerun/profiles.json"
+    "/run/host/etc/static/gamerun/profiles.json"
     "${GAMERUN_DATA_DIR:-}/profiles.json"
     "$(dirname "$0")/../share/gamerun/profiles.json"
     "$(dirname "$0")/../profiles.json"
@@ -43,7 +46,7 @@ load_profiles() {
 load_profiles
 
 is_valid_profile() {
-  local target="${1:-}"
+  local target="${1:-}" p
   [ -z "$target" ] && return 1
   for p in "${profiles[@]}"; do
     [ "$p" = "$target" ] && return 0
@@ -123,6 +126,22 @@ get_profile_field() {
     desc)   echo "" ;;
     *)      echo "" ;;
   esac
+}
+
+get_resolution_preset() {
+  local key="${1:-}"
+  [ -n "$key" ] || return 1
+  if [ -n "$conf_file" ] && [ -f "$conf_file" ]; then
+    jq -r --arg k "$key" '(.resolutions[$k] // empty)' "$conf_file" 2>/dev/null || true
+  fi
+}
+
+get_resolution_names() {
+  local names=""
+  if [ -n "$conf_file" ] && [ -f "$conf_file" ]; then
+    names="$(jq -r 'if (.resolutions | type == "object") then (.resolutions | keys_unsorted | join("|")) else empty end' "$conf_file" 2>/dev/null || true)"
+  fi
+  [ -n "$names" ] && echo "$names" || echo "native|WxH"
 }
 
 get_choices() {

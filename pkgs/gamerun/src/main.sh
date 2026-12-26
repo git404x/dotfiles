@@ -12,7 +12,11 @@ lib_dir="${GAMERUN_LIB_DIR:-$(dirname "$0")}"
 # shellcheck source=/dev/null
 source "$lib_dir/config.sh"
 # shellcheck source=/dev/null
+source "$lib_dir/ui.sh"
+# shellcheck source=/dev/null
 source "$lib_dir/power.sh"
+# shellcheck source=/dev/null
+source "$lib_dir/log.sh"
 # shellcheck source=/dev/null
 source "$lib_dir/launch.sh"
 # shellcheck source=/dev/null
@@ -24,7 +28,7 @@ print_usage() {
   idle_prof="$(get_idle_profile)"
 
   cat <<EOF
-Usage: gamerun [mode] [profile] <executable> [args...]
+Usage: gamerun [mode] [options] [profile] <executable> [args...]
        gamerun power <action> [args...]
 
 Game Execution Modes:
@@ -35,6 +39,10 @@ Game Execution Modes:
 
 Game Launch Options:
   -p, --profile <profile>                    Target APU profile (default: $def_prof)
+  -r, --res <spec>                           Gamescope render res: $(get_resolution_names)|native|WxH
+  -f, --filter <name>                        Gamescope upscaler: fsr|nis|sgsr|linear|nearest|pixel (default: fsr)
+  -s, --sharpness <0-20>                     Gamescope sharpness (0=max sharp, 20=softest, default: 2)
+  --immediate                                Enable gamescope --immediate-flips (lower latency, may tear)
   --no-hud                                   Disable MangoHud overlay
   --no-gamemode                              Bypass gamemoderun execution wrapper
 
@@ -43,7 +51,10 @@ Power Management Commands:
   power stop                                 Stop watchdog & restore stock $idle_prof profile
   power set <profile>                        Set APU profile & start background watchdog
   power reset                                Force-reset watchdog and restore stock $idle_prof
-  power status                               Inspect active watchdog, limits, and live SMU metrics
+  power status [-w|--live [sec]]             Show aligned snapshot or flicker-free live meter
+  power watch [sec]                          Shortcut for live power status meter (default: 1s)
+  power log [options]                        Log telemetry to /tmp/gamerun-*.log (or -o path)
+  log [options]                              Shortcut for gamerun power log
   power once <profile>                       Apply profile once without starting watchdog
   power test [profile] [seconds]             Run automated stress benchmark and sample live power
   power list                                 Display formatted table of all power profiles
@@ -94,7 +105,25 @@ handle_power_command() {
       apply_profile "$1"
       ;;
     status)
-      status_watchdog
+      case "${1:-}" in
+        -w|--watch|--live)
+          shift
+          watch_status "${1:-1}"
+          ;;
+        "")
+          status_watchdog
+          ;;
+        *)
+          echo "[-] usage: gamerun power status [-w|--watch|--live [seconds]]" >&2
+          exit 1
+          ;;
+      esac
+      ;;
+    watch|live)
+      watch_status "${1:-1}"
+      ;;
+    log)
+      run_telemetry_logger "$@"
       ;;
     test)
       test_profile "${1:-$(get_default_profile)}" "${2:-10}"
@@ -142,6 +171,11 @@ case "$1" in
     handle_power_command "$@"
     exit 0
     ;;
+  log)
+    shift
+    run_telemetry_logger "$@"
+    exit 0
+    ;;
 esac
 
 # Game launch execution mode resolution
@@ -173,6 +207,10 @@ esac
 prof="$(get_default_profile)"
 use_hud=1
 use_gamemode=1
+gs_res="${GAMERUN_RES:-}"
+gs_filter="${GAMERUN_FILTER:-}"
+gs_sharp="${GAMERUN_SHARPNESS:-}"
+gs_immediate="${GAMERUN_IMMEDIATE:-0}"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -183,6 +221,37 @@ while [ $# -gt 0 ]; do
         exit 1
       fi
       prof="$1"
+      shift
+      ;;
+    -r|--res)
+      shift
+      if [ $# -eq 0 ] || [ -z "${1:-}" ]; then
+        echo "[-] missing value for -r/--res (e.g. 720, 1080, 1024x576, native)" >&2
+        exit 1
+      fi
+      gs_res="$1"
+      shift
+      ;;
+    -f|--filter)
+      shift
+      if [ $# -eq 0 ] || ! is_valid_filter "${1:-}"; then
+        echo "[-] invalid filter for -f/--filter (expected: fsr|nis|sgsr|linear|nearest|pixel)" >&2
+        exit 1
+      fi
+      gs_filter="$1"
+      shift
+      ;;
+    -s|--sharpness)
+      shift
+      if [ $# -eq 0 ] || ! is_valid_sharpness "${1:-}"; then
+        echo "[-] invalid value for -s/--sharpness (expected integer 0-20)" >&2
+        exit 1
+      fi
+      gs_sharp="$1"
+      shift
+      ;;
+    --immediate)
+      gs_immediate=1
       shift
       ;;
     --no-hud)
@@ -209,11 +278,15 @@ while [ $# -gt 0 ]; do
 done
 
 if [ $# -eq 0 ]; then
-  echo "[-] missing executable for mode '$mode'. usage: gamerun [mode] [profile] <executable> [args...]" >&2
+  echo "[-] missing executable for mode '$mode'. usage: gamerun [mode] [options] [profile] <executable> [args...]" >&2
   exit 1
 fi
 
 export GAMERUN_MANGOHUD="$use_hud"
 export GAMERUN_NO_GAMEMODE="$((1 - use_gamemode))"
+export GAMERUN_RES="$gs_res"
+export GAMERUN_FILTER="${gs_filter:-$GAMERUN_DEFAULT_FILTER}"
+export GAMERUN_SHARPNESS="${gs_sharp:-$GAMERUN_DEFAULT_SHARPNESS}"
+export GAMERUN_IMMEDIATE="$gs_immediate"
 
 run_game "$mode" "$prof" "$@"
