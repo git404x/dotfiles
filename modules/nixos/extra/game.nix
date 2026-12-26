@@ -30,6 +30,10 @@ in
   networking.firewall = {
     interfaces."tailscale0" = {
       allowedUDPPorts = [
+        7776 # chaos theory versus query (reloaded)
+        8888 # chaos theory versus game (reloaded)
+        9100 # chaos theory coop query (enhancedscct)
+        9103 # chaos theory coop game (enhancedscct)
         24454 # voicechat
         25566 # bedrock
       ];
@@ -135,9 +139,11 @@ in
     enable = true;
     enableRenice = true;
     settings.general = {
-      softrealtime = "off";
-      renice = 0;
-      desiredgov = "default";
+      softrealtime = "off"; # 7.3.9-cachyos uses BORE, no SCHED_ISO
+      renice = 10; # negated by gamemoded -> applies nice -10
+      ioprio = 0; # best-effort highest I/O priority
+      inhibit_screensaver = 1;
+      desiredgov = "performance"; # paired with hardware.nix schedutil idle governor
     };
   };
 

@@ -11,7 +11,8 @@
   boot.kernel.sysctl = {
     # REISUB only: R(4) + S(16) + U(32) + E/I(64) + B(128) = 244 (keeps log/dump/rtnice disabled)
     "kernel.sysrq" = 244;
-    "vm.swappiness" = 180;
+    # Keep active game/Proton working set in RAM instead of thrashing zram prematurely
+    "vm.swappiness" = 80;
     "vm.page-cluster" = 0;
     "vm.watermark_boost_factor" = 0;
   };
@@ -27,8 +28,8 @@
   # memory
   zramSwap = {
     enable = true;
-    memoryPercent = 150;
-    algorithm = "zstd";
+    memoryPercent = 100;
+    algorithm = "lz4";
   };
 
   services.earlyoom = {
