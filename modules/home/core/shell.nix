@@ -98,7 +98,6 @@ in
       config = {
         whitelist = {
           prefix = [
-            "~/dotfiles"
             "~/dev"
           ];
         };

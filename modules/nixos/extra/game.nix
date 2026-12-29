@@ -3,14 +3,12 @@
   inputs,
   pkgs,
   username,
-  dotfiles,
   ...
 }:
 let
   serverConfig = {
     minRam = "1024M";
     maxRam = "2048M";
-    regionSize = "8M";
   };
   packMods = pkgs.fetchPackwizModpack {
     url = "file://${inputs.nixium}/server/pack.toml";

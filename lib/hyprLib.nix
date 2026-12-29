@@ -4,7 +4,7 @@ let
 in
 config:
 let
-  compiledLocals = lib.mapAttrs (k: v: { _var = v; }) (config.locals or { });
+  compiledLocals = lib.mapAttrs (_k: v: { _var = v; }) (config.locals or { });
 
   compiledEnv = lib.mapAttrsToList (k: v: {
     _args = [

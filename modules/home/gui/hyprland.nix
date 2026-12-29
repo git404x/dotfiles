@@ -825,9 +825,11 @@ in
           }
           {
             name = "XWaylandGhostFix";
-            match.class = "^$";
-            match.title = "^$";
-            match.xwayland = true;
+            match = {
+              class = "^$";
+              title = "^$";
+              xwayland = true;
+            };
             no_initial_focus = true;
             suppress_event = "activatefocus";
           }

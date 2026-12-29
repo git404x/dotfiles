@@ -12,8 +12,10 @@
     "${dotfiles}/modules/home/extra"
   ];
 
-  home.username = username;
-  home.homeDirectory = "/home/${username}";
-  home.stateVersion = "24.05";
+  home = {
+    inherit username;
+    homeDirectory = "/home/${username}";
+    stateVersion = "24.05";
+  };
 
 }

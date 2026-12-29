@@ -1,5 +1,4 @@
-{ ... }:
-{
+_: {
   services.vcam = {
     enable = true;
     autoStart = false;

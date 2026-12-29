@@ -10,6 +10,7 @@ let
   minRam = "1G";
   softRam = "3G";
   maxRam = "4G";
+  rconPort = 25575;
   rconPass = "s3ka1";
 
   mcRoot = "${config.xdg.dataHome}/minecraft";
@@ -17,13 +18,7 @@ let
   serviceName = "minecraft-server-${serverName}";
 
   jre = pkgs.openjdk25_headless;
-
-  mc-pkgs = import inputs.nixpkgs {
-    system = pkgs.stdenv.hostPlatform.system;
-    config.allowUnfree = true;
-    overlays = [ inputs.nix-minecraft.overlay ];
-  };
-
+  mc-pkgs = pkgs.extend inputs.nix-minecraft.overlay;
   serverPkg = mc-pkgs.fabricServers.fabric-26_1_2.override { jre_headless = jre; };
 
   packMods = mc-pkgs.fetchPackwizModpack {
@@ -43,7 +38,7 @@ let
     simulation-distance = 8;
     pause-when-empty-seconds = 300;
     "enable-rcon" = true;
-    "rcon.port" = 25575;
+    "rcon.port" = rconPort;
     "rcon.password" = rconPass;
     max-players = 12;
     gamemode = "survival";
@@ -51,17 +46,28 @@ let
   };
 in
 {
-  home.packages = with pkgs; [
-    jre
-    serverPkg
-    mcrcon
-    mcx
-  ];
+  home = {
+    packages = with pkgs; [
+      jre
+      serverPkg
+      mcrcon
+      mcx
+    ];
 
-  home.file = {
-    "${serverDir}/eula.txt".text = "eula=true";
-    "${serverDir}/mods".source = "${packMods}/mods";
-    minecraft.source = config.lib.file.mkOutOfStoreSymlink mcRoot;
+    file = {
+      "${serverDir}/eula.txt".text = "eula=true";
+      "${serverDir}/mods".source = "${packMods}/mods";
+      minecraft.source = config.lib.file.mkOutOfStoreSymlink mcRoot;
+    };
+
+    shellAliases = {
+      mc-start = "systemctl --user start ${serviceName}";
+      mc-stop = "systemctl --user stop ${serviceName}";
+      mc-restart = "systemctl --user restart ${serviceName}";
+      mc-status = "systemctl --user status ${serviceName}";
+      mc-log = "journalctl --user -fu ${serviceName}";
+      mc-console = "mcrcon -H 127.0.0.1 -P ${toString rconPort} -p ${rconPass}";
+    };
   };
 
   systemd.user.services.${serviceName} = {
@@ -85,19 +91,11 @@ in
         "-XX:ZUncommitDelay=120"
         "-XX:+DisableExplicitGC"
       ];
+      ExecStop = "${pkgs.mcrcon}/bin/mcrcon -H 127.0.0.1 -P ${toString rconPort} -p ${rconPass} stop";
 
       TimeoutStopSec = "90s";
       Restart = "on-failure";
       RestartSec = "10s";
     };
-  };
-
-  home.shellAliases = {
-    mc-start = "systemctl --user start ${serviceName}";
-    mc-stop = "systemctl --user stop ${serviceName}";
-    mc-restart = "systemctl --user restart ${serviceName}";
-    mc-status = "systemctl --user status ${serviceName}";
-    mc-log = "journalctl --user -fu ${serviceName}";
-    mc-console = "mcrcon -p ${rconPass}";
   };
 }

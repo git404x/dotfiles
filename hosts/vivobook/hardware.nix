@@ -10,46 +10,51 @@
     (modulesPath + "/installer/scan/not-detected.nix")
   ];
 
-  boot.initrd.availableKernelModules = [
-    "xhci_pci"
-    "ahci"
-    "usb_storage"
-    "sd_mod"
-  ];
-  boot.initrd.kernelModules = [ "amdgpu" ];
-  boot.kernelModules = [
-    "kvm-amd"
-    "ntsync"
-  ];
-  boot.blacklistedKernelModules = [
-    "asus_armoury"
-    "tpm"
-    "tpm_crb"
-    "tpm_crb_acpi"
-    "tpm_tis"
-    "tpm_tis_core"
-  ];
+  boot = {
+    initrd = {
+      availableKernelModules = [
+        "xhci_pci"
+        "ahci"
+        "usb_storage"
+        "sd_mod"
+      ];
+      kernelModules = [ "amdgpu" ];
+      systemd.tpm2.enable = false;
+    };
+    kernelModules = [
+      "kvm-amd"
+      "ntsync"
+    ];
+    blacklistedKernelModules = [
+      "asus_armoury"
+      "tpm"
+      "tpm_crb"
+      "tpm_crb_acpi"
+      "tpm_tis"
+      "tpm_tis_core"
+    ];
 
-  # microcode patches and hardware workarounds
-  boot.kernelParams = [
-    "amdgpu.noretry=0"
-    # Cap at C1 and disable MWAIT idle: Zen 1 Raven Ridge C2 + MWAIT hangs cores/desktop
-    "processor.max_cstate=1"
-    "idle=nomwait"
-    "amdgpu.sg_display=0"
-    "iommu=pt"
-    "initcall_blacklist=crb_acpi_driver_init,init_tis,tpm_tis_pnp_init"
-    "module_blacklist=tpm,tpm_crb,tpm_crb_acpi,tpm_tis,tpm_tis_core"
+    # microcode patches and hardware workarounds
+    kernelParams = [
+      "amdgpu.noretry=0"
+      # Cap at C1 and disable MWAIT idle: Zen 1 Raven Ridge C2 + MWAIT hangs cores/desktop
+      "processor.max_cstate=1"
+      "idle=nomwait"
+      "amdgpu.sg_display=0"
+      "iommu=pt"
+      "initcall_blacklist=crb_acpi_driver_init,init_tis,tpm_tis_pnp_init"
+      "module_blacklist=tpm,tpm_crb,tpm_crb_acpi,tpm_tis,tpm_tis_core"
 
-    # APU shared graphics memory (GTT) safe ceiling
-    # ~3.75GB (983040 * 4K pages) to prevent -ENOMEM context drops
-    "ttm.pages_limit=983040"
-    "ttm.page_pool_size=983040"
+      # APU shared graphics memory (GTT) safe ceiling
+      # ~3.75GB (983040 * 4K pages) to prevent -ENOMEM context drops
+      "ttm.pages_limit=983040"
+      "ttm.page_pool_size=983040"
 
-    # Override defaults for RAM + zram-only swap
-    "transparent_hugepage=madvise"
-    "zswap.enabled=0"
-  ];
+      # Override defaults for RAM + zram-only swap
+      "transparent_hugepage=madvise"
+      "zswap.enabled=0"
+    ];
+  };
 
   # scale dynamically at desktop idle; GameMode boosts to performance while gaming
   powerManagement.cpuFreqGovernor = "schedutil";
@@ -58,7 +63,6 @@
   services.power-profiles-daemon.enable = false;
 
   # tpm block
-  boot.initrd.systemd.tpm2.enable = false;
   systemd.tpm2.enable = false;
 
   fileSystems."/" = {

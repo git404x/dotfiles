@@ -1,5 +1,4 @@
 {
-  pkgs,
   config,
   lib,
   ...
@@ -186,7 +185,7 @@ in
 
     style = ''
       * {
-        font-family: "${waybarFont}", "JetBrainsMono NF", "GeistMono NF";
+        font-family: "${waybarFont}", "JetBrainsMono NF";
         font-size: 13px;
         font-weight: 600;
         min-height: 12px;

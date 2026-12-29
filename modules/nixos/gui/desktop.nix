@@ -6,16 +6,24 @@ let
 in
 {
 
-  # Hyprland
-  programs.hyprland = {
-    enable = true;
-    xwayland.enable = true;
-    package = hyprPkgs.hyprland;
-    portalPackage = hyprPkgs.xdg-desktop-portal-hyprland;
+  # Hyprland & desktop portals
+  programs = {
+    hyprland = {
+      enable = true;
+      xwayland.enable = true;
+      package = hyprPkgs.hyprland;
+      portalPackage = hyprPkgs.xdg-desktop-portal-hyprland;
+    };
+    dconf.enable = true;
+    seahorse.enable = true;
   };
 
-  # GNOME
-  services.desktopManager.gnome.enable = true;
+  services = {
+    desktopManager.gnome.enable = true;
+    gnome.gnome-keyring.enable = true;
+    gvfs.enable = true;
+    blueman.enable = true;
+  };
 
   xdg.portal = {
     enable = true;
@@ -49,18 +57,11 @@ in
   };
 
   # security services
-  services.gnome.gnome-keyring.enable = true;
   security.pam.services = {
     polkit.enable = true;
     login.enableGnomeKeyring = true;
     greetd.enableGnomeKeyring = true;
   };
-
-  # other services
-  services.gvfs.enable = true;
-  services.blueman.enable = true;
-  programs.dconf.enable = true;
-  programs.seahorse.enable = true;
 
   # environment vars
   environment.sessionVariables = {

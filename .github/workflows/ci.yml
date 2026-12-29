@@ -49,7 +49,8 @@ jobs:
         run: |
           set -euo pipefail
           git ls-files -z '*.nix' | xargs -0 nix fmt -- --check
-          echo "- :white_check_mark: Nix formatting clean (nixfmt)" >> "$GITHUB_STEP_SUMMARY"
+          nix shell nixpkgs#deadnix nixpkgs#statix -c bash -c 'deadnix --fail . && statix check .'
+          echo "- :white_check_mark: Nix formatting and lints clean (nixfmt, deadnix, statix)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: check shell scripts
         run: |
