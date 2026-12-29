@@ -175,31 +175,158 @@ in
       };
 
       curve = [
-        [ "easeOutExpo" 0.16 1.0 0.3 1.0 ]
-        [ "easeOutQuint" 0.22 1.0 0.36 1.0 ]
-        [ "fluid" 0.16 0.96 0.24 1.02 ]
-        [ "smoothOut" 0.36 0.0 0.66 (-0.56) ]
-        [ "smoothIn" 0.25 1.0 0.5 1.0 ]
-        [ "snappy" 0.12 0.95 0.18 1.04 ]
-        [ "md3_decel" 0.05 0.7 0.1 1.0 ]
-        [ "overshot" 0.14 0.88 0.22 1.08 ]
-        [ "crazy" 0.68 (-0.55) 0.265 1.55 ]
-        [ "jiggle" 0.1 1.1 0.1 1.1 ]
-        [ "linear" 0.0 0.0 1.0 1.0 ]
+        [
+          "easeOutExpo"
+          0.16
+          1.0
+          0.3
+          1.0
+        ]
+        [
+          "easeOutQuint"
+          0.22
+          1.0
+          0.36
+          1.0
+        ]
+        [
+          "fluid"
+          0.16
+          0.96
+          0.24
+          1.02
+        ]
+        [
+          "smoothOut"
+          0.36
+          0.0
+          0.66
+          (-0.56)
+        ]
+        [
+          "smoothIn"
+          0.25
+          1.0
+          0.5
+          1.0
+        ]
+        [
+          "snappy"
+          0.12
+          0.95
+          0.18
+          1.04
+        ]
+        [
+          "md3_decel"
+          0.05
+          0.7
+          0.1
+          1.0
+        ]
+        [
+          "overshot"
+          0.14
+          0.88
+          0.22
+          1.08
+        ]
+        [
+          "crazy"
+          0.68
+          (-0.55)
+          0.265
+          1.55
+        ]
+        [
+          "jiggle"
+          0.1
+          1.1
+          0.1
+          1.1
+        ]
+        [
+          "linear"
+          0.0
+          0.0
+          1.0
+          1.0
+        ]
       ];
 
       animation = [
-        [ "windows" true 1.8 "easeOutExpo" "popin 88%" ]
-        [ "windowsIn" true 1.8 "easeOutExpo" "popin 88%" ]
-        [ "windowsOut" true 1.4 "easeOutQuint" "popin 90%" ]
-        [ "windowsMove" true 1.8 "easeOutExpo" ]
-        [ "workspaces" true 2.0 "easeOutExpo" "slide" ]
-        [ "specialWorkspace" true 1.8 "easeOutExpo" "slidefadevert 15%" ]
-        [ "layersIn" true 1.2 "easeOutExpo" ]
-        [ "layersOut" true 1.0 "easeOutQuint" ]
-        [ "fade" true 1.5 "easeOutQuint" ]
-        [ "border" true 1.5 "easeOutQuint" ]
-        [ "borderangle" false 30 "linear" "once" ]
+        [
+          "windows"
+          true
+          1.8
+          "easeOutExpo"
+          "popin 88%"
+        ]
+        [
+          "windowsIn"
+          true
+          1.8
+          "easeOutExpo"
+          "popin 88%"
+        ]
+        [
+          "windowsOut"
+          true
+          1.4
+          "easeOutQuint"
+          "popin 90%"
+        ]
+        [
+          "windowsMove"
+          true
+          1.8
+          "easeOutExpo"
+        ]
+        [
+          "workspaces"
+          true
+          2.0
+          "easeOutExpo"
+          "slide"
+        ]
+        [
+          "specialWorkspace"
+          true
+          1.8
+          "easeOutExpo"
+          "slidefadevert 15%"
+        ]
+        [
+          "layersIn"
+          true
+          1.2
+          "easeOutExpo"
+        ]
+        [
+          "layersOut"
+          true
+          1.0
+          "easeOutQuint"
+        ]
+        [
+          "fade"
+          true
+          1.5
+          "easeOutQuint"
+        ]
+        [
+          "border"
+          true
+          1.5
+          "easeOutQuint"
+        ]
+        [
+          "borderangle"
+          false
+          30
+          "linear"
+          "once"
+        ]
       ];
 
       workspaces = {
@@ -210,91 +337,369 @@ in
 
       bind = [
         # System
-        [ "mainMod" "Q" "window.close()" ]
-        [ "mainMod" "F" "window.fullscreen()" ]
-        [ "mainMod" "W" "exec_cmd('systemctl --user kill -s SIGUSR1 waybar.service')" ]
-        [ "mainMod" "G" "layout('togglegroup')" ]
-        [ "mainMod" "T" "layout('togglesplit')" ]
-        [ "shiftMod" "P" "window.pseudo()" ]
-        [ "shiftMod" "F" "window.float({ action = 'toggle' })" ]
-        [ "shiftMod" "Q" "exec_cmd('hyprctl kill')" ]
-        [ "altMod" "M" "exit()" ]
+        [
+          "mainMod"
+          "Q"
+          "window.close()"
+        ]
+        [
+          "mainMod"
+          "F"
+          "window.fullscreen()"
+        ]
+        [
+          "mainMod"
+          "W"
+          "exec_cmd('systemctl --user kill -s SIGUSR1 waybar.service')"
+        ]
+        [
+          "mainMod"
+          "G"
+          "layout('togglegroup')"
+        ]
+        [
+          "mainMod"
+          "T"
+          "layout('togglesplit')"
+        ]
+        [
+          "shiftMod"
+          "P"
+          "window.pseudo()"
+        ]
+        [
+          "shiftMod"
+          "F"
+          "window.float({ action = 'toggle' })"
+        ]
+        [
+          "shiftMod"
+          "Q"
+          "exec_cmd('hyprctl kill')"
+        ]
+        [
+          "altMod"
+          "M"
+          "exit()"
+        ]
 
         # Applications
-        [ "mainMod" "RETURN" "exec_cmd('${cmdTerminal}')" ]
-        [ "mainMod" "SPACE" "exec_cmd('${cmdLauncher}')" ]
-        [ "shiftMod" "SPACE" "exec_cmd('cage-run')" ]
-        [ "mainMod" "E" "exec_cmd('${cmdFileManager}')" ]
-        [ "mainMod" "B" "exec_cmd('${cmdBrowser}')" ]
-        [ "mainMod" "P" "exec_cmd('${cmdPowermenu}')" ]
+        [
+          "mainMod"
+          "RETURN"
+          "exec_cmd('${cmdTerminal}')"
+        ]
+        [
+          "mainMod"
+          "SPACE"
+          "exec_cmd('${cmdLauncher}')"
+        ]
+        [
+          "shiftMod"
+          "SPACE"
+          "exec_cmd('cage-run')"
+        ]
+        [
+          "mainMod"
+          "E"
+          "exec_cmd('${cmdFileManager}')"
+        ]
+        [
+          "mainMod"
+          "B"
+          "exec_cmd('${cmdBrowser}')"
+        ]
+        [
+          "mainMod"
+          "P"
+          "exec_cmd('${cmdPowermenu}')"
+        ]
 
         # Clipboard & screen & camera
-        [ "mainMod" "V" "exec_cmd('clipboard --manage')" ]
-        [ "mainMod" "C" "exec_cmd('clipboard --clear')" ]
-        [ "shiftMod" "V" "exec_cmd('vcam --gui')" ]
-        [ "shiftMod" "C" "exec_cmd('vcam --hw toggle')" ]
-        [ "mainMod" "PRINT" "exec_cmd('screenshot --region')" ]
-        [ "" "PRINT" "exec_cmd('screenshot --full')" ]
-        [ "shiftMod" "R" "exec_cmd('record-screen --region')" ]
-        [ "altMod" "R" "exec_cmd('record-screen --full')" ]
+        [
+          "mainMod"
+          "V"
+          "exec_cmd('clipboard --manage')"
+        ]
+        [
+          "mainMod"
+          "C"
+          "exec_cmd('clipboard --clear')"
+        ]
+        [
+          "shiftMod"
+          "V"
+          "exec_cmd('vcam --gui')"
+        ]
+        [
+          "shiftMod"
+          "C"
+          "exec_cmd('vcam --hw toggle')"
+        ]
+        [
+          "mainMod"
+          "PRINT"
+          "exec_cmd('screenshot --region')"
+        ]
+        [
+          ""
+          "PRINT"
+          "exec_cmd('screenshot --full')"
+        ]
+        [
+          "shiftMod"
+          "R"
+          "exec_cmd('record-screen --region')"
+        ]
+        [
+          "altMod"
+          "R"
+          "exec_cmd('record-screen --full')"
+        ]
 
         # Media
-        [ "mainMod" "BACKSLASH" "exec_cmd('playerctl play-pause')" ]
-        [ "mainMod" "bracketright" "exec_cmd('playerctl next')" ]
-        [ "mainMod" "bracketleft" "exec_cmd('playerctl previous')" ]
-        [ "" "XF86AudioPlay" "exec_cmd('playerctl play-pause')" ]
-        [ "" "XF86AudioPrev" "exec_cmd('playerctl previous')" ]
-        [ "" "XF86AudioNext" "exec_cmd('playerctl next')" ]
-        [ "" "XF86AudioRaiseVolume" "exec_cmd('volumectl -u up')" ]
-        [ "" "XF86AudioLowerVolume" "exec_cmd('volumectl -u down')" ]
-        [ "" "XF86AudioMute" "exec_cmd('volumectl toggle-mute')" ]
-        [ "" "XF86AudioMicMute" "exec_cmd('volumectl -m toggle-mute')" ]
-        [ "" "XF86MonBrightnessUp" "exec_cmd('lightctl up')" ]
-        [ "" "XF86MonBrightnessDown" "exec_cmd('lightctl down')" ]
+        [
+          "mainMod"
+          "BACKSLASH"
+          "exec_cmd('playerctl play-pause')"
+        ]
+        [
+          "mainMod"
+          "bracketright"
+          "exec_cmd('playerctl next')"
+        ]
+        [
+          "mainMod"
+          "bracketleft"
+          "exec_cmd('playerctl previous')"
+        ]
+        [
+          ""
+          "XF86AudioPlay"
+          "exec_cmd('playerctl play-pause')"
+        ]
+        [
+          ""
+          "XF86AudioPrev"
+          "exec_cmd('playerctl previous')"
+        ]
+        [
+          ""
+          "XF86AudioNext"
+          "exec_cmd('playerctl next')"
+        ]
+        [
+          ""
+          "XF86AudioRaiseVolume"
+          "exec_cmd('volumectl -u up')"
+        ]
+        [
+          ""
+          "XF86AudioLowerVolume"
+          "exec_cmd('volumectl -u down')"
+        ]
+        [
+          ""
+          "XF86AudioMute"
+          "exec_cmd('volumectl toggle-mute')"
+        ]
+        [
+          ""
+          "XF86AudioMicMute"
+          "exec_cmd('volumectl -m toggle-mute')"
+        ]
+        [
+          ""
+          "XF86MonBrightnessUp"
+          "exec_cmd('lightctl up')"
+        ]
+        [
+          ""
+          "XF86MonBrightnessDown"
+          "exec_cmd('lightctl down')"
+        ]
 
         # Focus
-        [ "mainMod" "Tab" "window.cycle_next()" ]
-        [ "mainMod" "h" "focus({ direction = 'left' })" ]
-        [ "mainMod" "j" "focus({ direction = 'down' })" ]
-        [ "mainMod" "k" "focus({ direction = 'up' })" ]
-        [ "mainMod" "l" "focus({ direction = 'right' })" ]
-        [ "mainMod" "left" "focus({ direction = 'left' })" ]
-        [ "mainMod" "down" "focus({ direction = 'down' })" ]
-        [ "mainMod" "up" "focus({ direction = 'up' })" ]
-        [ "mainMod" "right" "focus({ direction = 'right' })" ]
+        [
+          "mainMod"
+          "Tab"
+          "window.cycle_next()"
+        ]
+        [
+          "mainMod"
+          "h"
+          "focus({ direction = 'left' })"
+        ]
+        [
+          "mainMod"
+          "j"
+          "focus({ direction = 'down' })"
+        ]
+        [
+          "mainMod"
+          "k"
+          "focus({ direction = 'up' })"
+        ]
+        [
+          "mainMod"
+          "l"
+          "focus({ direction = 'right' })"
+        ]
+        [
+          "mainMod"
+          "left"
+          "focus({ direction = 'left' })"
+        ]
+        [
+          "mainMod"
+          "down"
+          "focus({ direction = 'down' })"
+        ]
+        [
+          "mainMod"
+          "up"
+          "focus({ direction = 'up' })"
+        ]
+        [
+          "mainMod"
+          "right"
+          "focus({ direction = 'right' })"
+        ]
 
         # Move Window
-        [ "shiftMod" "h" "window.move({ direction = 'l' })" ]
-        [ "shiftMod" "j" "window.move({ direction = 'd' })" ]
-        [ "shiftMod" "k" "window.move({ direction = 'u' })" ]
-        [ "shiftMod" "l" "window.move({ direction = 'r' })" ]
-        [ "shiftMod" "left" "window.move({ direction = 'l' })" ]
-        [ "shiftMod" "down" "window.move({ direction = 'd' })" ]
-        [ "shiftMod" "up" "window.move({ direction = 'u' })" ]
-        [ "shiftMod" "right" "window.move({ direction = 'r' })" ]
+        [
+          "shiftMod"
+          "h"
+          "window.move({ direction = 'l' })"
+        ]
+        [
+          "shiftMod"
+          "j"
+          "window.move({ direction = 'd' })"
+        ]
+        [
+          "shiftMod"
+          "k"
+          "window.move({ direction = 'u' })"
+        ]
+        [
+          "shiftMod"
+          "l"
+          "window.move({ direction = 'r' })"
+        ]
+        [
+          "shiftMod"
+          "left"
+          "window.move({ direction = 'l' })"
+        ]
+        [
+          "shiftMod"
+          "down"
+          "window.move({ direction = 'd' })"
+        ]
+        [
+          "shiftMod"
+          "up"
+          "window.move({ direction = 'u' })"
+        ]
+        [
+          "shiftMod"
+          "right"
+          "window.move({ direction = 'r' })"
+        ]
 
         # Resize
-        [ "altMod" "h" "window.resize({ x = -20, y = 0 })" ]
-        [ "altMod" "j" "window.resize({ x = 0, y = 20 })" ]
-        [ "altMod" "k" "window.resize({ x = 0, y = -20 })" ]
-        [ "altMod" "l" "window.resize({ x = 20, y = 0 })" ]
-        [ "altMod" "left" "window.resize({ x = -20, y = 0 })" ]
-        [ "altMod" "down" "window.resize({ x = 0, y = 20 })" ]
-        [ "altMod" "up" "window.resize({ x = 0, y = -20 })" ]
-        [ "altMod" "right" "window.resize({ x = 20, y = 0 })" ]
+        [
+          "altMod"
+          "h"
+          "window.resize({ x = -20, y = 0 })"
+        ]
+        [
+          "altMod"
+          "j"
+          "window.resize({ x = 0, y = 20 })"
+        ]
+        [
+          "altMod"
+          "k"
+          "window.resize({ x = 0, y = -20 })"
+        ]
+        [
+          "altMod"
+          "l"
+          "window.resize({ x = 20, y = 0 })"
+        ]
+        [
+          "altMod"
+          "left"
+          "window.resize({ x = -20, y = 0 })"
+        ]
+        [
+          "altMod"
+          "down"
+          "window.resize({ x = 0, y = 20 })"
+        ]
+        [
+          "altMod"
+          "up"
+          "window.resize({ x = 0, y = -20 })"
+        ]
+        [
+          "altMod"
+          "right"
+          "window.resize({ x = 20, y = 0 })"
+        ]
 
         # Scratchpad & relative
-        [ "mainMod" "S" "workspace.toggle_special('magic')" ]
-        [ "shiftMod" "S" "window.move({ workspace = 'special:magic' })" ]
-        [ "mainMod" "M" "focus({ workspace = 'r+1' })" ]
-        [ "mainMod" "N" "focus({ workspace = 'r-1' })" ]
-        [ "shiftMod" "M" "window.move({ workspace = 'r+1' })" ]
-        [ "shiftMod" "N" "window.move({ workspace = 'r-1' })" ]
-        [ "shiftMod" "E" "focus({ workspace = 'empty' })" ]
+        [
+          "mainMod"
+          "S"
+          "workspace.toggle_special('magic')"
+        ]
+        [
+          "shiftMod"
+          "S"
+          "window.move({ workspace = 'special:magic' })"
+        ]
+        [
+          "mainMod"
+          "M"
+          "focus({ workspace = 'r+1' })"
+        ]
+        [
+          "mainMod"
+          "N"
+          "focus({ workspace = 'r-1' })"
+        ]
+        [
+          "shiftMod"
+          "M"
+          "window.move({ workspace = 'r+1' })"
+        ]
+        [
+          "shiftMod"
+          "N"
+          "window.move({ workspace = 'r-1' })"
+        ]
+        [
+          "shiftMod"
+          "E"
+          "focus({ workspace = 'empty' })"
+        ]
 
         # Mouse
-        [ "mainMod" "mouse:272" "window.drag()" { mouse = true; } ]
-        [ "mainMod" "mouse:273" "window.resize()" { mouse = true; } ]
+        [
+          "mainMod"
+          "mouse:272"
+          "window.drag()"
+          { mouse = true; }
+        ]
+        [
+          "mainMod"
+          "mouse:273"
+          "window.resize()"
+          { mouse = true; }
+        ]
       ];
 
       window_rule =

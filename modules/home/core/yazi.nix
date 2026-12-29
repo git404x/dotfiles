@@ -11,7 +11,11 @@ in
 
     settings = {
       manager = {
-        ratio = [ 3 4 3 ];
+        ratio = [
+          3
+          4
+          3
+        ];
         sort_by = "natural";
         show_hidden = false;
         show_symlink = true;
@@ -47,7 +51,10 @@ in
           desc = "Maximize or restore the preview pane";
         }
         {
-          on = [ "c" "m" ];
+          on = [
+            "c"
+            "m"
+          ];
           run = "plugin chmod";
           desc = "Chmod on selected files";
         }

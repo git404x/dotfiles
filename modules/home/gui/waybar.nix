@@ -1,4 +1,9 @@
-{ pkgs, config, lib, ... }:
+{
+  pkgs,
+  config,
+  lib,
+  ...
+}:
 
 let
   c = config.lib.stylix.colors.withHashtag;
@@ -47,7 +52,14 @@ in
           format = "{icon}";
           "icon-size" = 16;
           "tooltip-format" = "{title}";
-          "ignore-list" = [ "rofi" "wofi" "fuzzel" "waybar" "foot" "footclient" ];
+          "ignore-list" = [
+            "rofi"
+            "wofi"
+            "fuzzel"
+            "waybar"
+            "foot"
+            "footclient"
+          ];
         };
 
         clock = {
@@ -59,9 +71,9 @@ in
             mode = "month";
             "mode-mon-col" = 3;
             format = {
-              months = "<span color='${c.base09}'><b>{}</b></span>";   # Orange
+              months = "<span color='${c.base09}'><b>{}</b></span>"; # Orange
               weekdays = "<span color='${c.base0A}'><b>{}</b></span>"; # Yellow
-              today = "<span color='${c.base0E}'><b>{}</b></span>";    # Purple
+              today = "<span color='${c.base0E}'><b>{}</b></span>"; # Purple
             };
           };
         };
@@ -69,7 +81,12 @@ in
         # Group: System Info
         "group/sysinfo" = {
           orientation = "horizontal";
-          modules = [ "cpu" "temperature" "memory" "battery" ];
+          modules = [
+            "cpu"
+            "temperature"
+            "memory"
+            "battery"
+          ];
         };
 
         cpu = {
@@ -93,8 +110,30 @@ in
           "format-full" = " Charged";
           interval = 30;
           "format-icons" = {
-            charging = [ "󰢜" "󰂆" "󰂇" "󰂈" "󰢝" "󰂉" "󰢞" "󰂊" "󰂋" "󰂅" ];
-            default = [ "󰁺" "󰁻" "󰁼" "󰁽" "󰁾" "󰁿" "󰂀" "󰂁" "󰂂" "󰁹" ];
+            charging = [
+              "󰢜"
+              "󰂆"
+              "󰂇"
+              "󰂈"
+              "󰢝"
+              "󰂉"
+              "󰢞"
+              "󰂊"
+              "󰂋"
+              "󰂅"
+            ];
+            default = [
+              "󰁺"
+              "󰁻"
+              "󰁼"
+              "󰁽"
+              "󰁾"
+              "󰁿"
+              "󰂀"
+              "󰂁"
+              "󰂂"
+              "󰁹"
+            ];
           };
         };
 
@@ -108,7 +147,12 @@ in
           "format-icons" = {
             muted = "󰝟";
             bluetooth = "󰂰";
-            default = [ "" "" "󰕾" " " ];
+            default = [
+              ""
+              ""
+              "󰕾"
+              " "
+            ];
           };
         };
 
@@ -119,7 +163,13 @@ in
           "format-disconnected" = "󰤮 Offline";
           "max-length" = 20;
           interval = 10;
-          "format-icons" = [ "󰤯" "󰤟" "󰤢" "󰤥" "󰤨" ];
+          "format-icons" = [
+            "󰤯"
+            "󰤟"
+            "󰤢"
+            "󰤥"
+            "󰤨"
+          ];
         };
 
         tray = {

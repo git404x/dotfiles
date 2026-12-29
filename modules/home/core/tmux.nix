@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   hasStylix = config ? stylix && config.stylix.enable;
@@ -25,7 +30,8 @@ in
         extraConfig = ''
           bind-key b set-option status # toggle statusbar
           set -g @minimal-tmux-indicator false
-        '' + lib.optionalString hasStylix ''
+        ''
+        + lib.optionalString hasStylix ''
           set -g @minimal-tmux-fg "${c.base00}"
           set -g @minimal-tmux-bg "${c.base08}"
         '';

@@ -6,7 +6,12 @@ config:
 let
   compiledLocals = lib.mapAttrs (k: v: { _var = v; }) (config.locals or { });
 
-  compiledEnv = lib.mapAttrsToList (k: v: { _args = [ k (toString v) ]; }) (config.env or { });
+  compiledEnv = lib.mapAttrsToList (k: v: {
+    _args = [
+      k
+      (toString v)
+    ];
+  }) (config.env or { });
 
   compiledOn = lib.optionalAttrs (config ? onStart) {
     _args = [
@@ -24,12 +29,22 @@ let
       (builtins.elemAt def 0)
       {
         type = "bezier";
-        points = [ [ (builtins.elemAt def 1) (builtins.elemAt def 2) ] [ (builtins.elemAt def 3) (builtins.elemAt def 4) ] ];
+        points = [
+          [
+            (builtins.elemAt def 1)
+            (builtins.elemAt def 2)
+          ]
+          [
+            (builtins.elemAt def 3)
+            (builtins.elemAt def 4)
+          ]
+        ];
       }
     ];
   }) (config.curve or [ ]);
 
-  compiledAnimations = map (def:
+  compiledAnimations = map (
+    def:
     let
       l = builtins.length def;
       style = if l > 4 then builtins.elemAt def 4 else "";
@@ -39,26 +54,37 @@ let
       enabled = builtins.elemAt def 1;
       speed = builtins.elemAt def 2;
       bezier = builtins.elemAt def 3;
-    } // lib.optionalAttrs (style != "") { inherit style; }
+    }
+    // lib.optionalAttrs (style != "") { inherit style; }
   ) (config.animation or [ ]);
 
   compiledWsBinds =
     if config ? workspaces then
-      lib.concatMap (i:
+      lib.concatMap (
+        i:
         let
           k = if i == 10 then "0" else toString i;
           w = toString i;
         in
         [
-          [ config.workspaces.bind k "focus({ workspace = ${w} })" ]
-          [ config.workspaces.move k "window.move({ workspace = ${w} })" ]
+          [
+            config.workspaces.bind
+            k
+            "focus({ workspace = ${w} })"
+          ]
+          [
+            config.workspaces.move
+            k
+            "window.move({ workspace = ${w} })"
+          ]
         ]
       ) (lib.range 1 (config.workspaces.count or 10))
     else
       [ ];
 
   rawBinds = (config.bind or [ ]) ++ compiledWsBinds;
-  compiledBinds = map (def:
+  compiledBinds = map (
+    def:
     let
       l = builtins.length def;
       mod = builtins.elemAt def 0;
@@ -68,13 +94,27 @@ let
       comboStr = if mod == "" then ''"${key}"'' else ''${mod} .. " + ${key}"'';
     in
     {
-      _args = [ (inline comboStr) (inline "hl.dsp.${cmd}") ] ++ lib.optional (opts != { }) opts;
+      _args = [
+        (inline comboStr)
+        (inline "hl.dsp.${cmd}")
+      ]
+      ++ lib.optional (opts != { }) opts;
     }
   ) rawBinds;
 
-  cleanConfig = builtins.removeAttrs config [ 
-    "locals" "onStart" "env" "layer_rule" "window_rule" "bind" "workspaces" 
-    "curve" "monitor" "device" "animation" "gesture"
+  cleanConfig = builtins.removeAttrs config [
+    "locals"
+    "onStart"
+    "env"
+    "layer_rule"
+    "window_rule"
+    "bind"
+    "workspaces"
+    "curve"
+    "monitor"
+    "device"
+    "animation"
+    "gesture"
   ];
 
 in

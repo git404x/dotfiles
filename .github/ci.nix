@@ -16,30 +16,24 @@ let
 in
 {
   all =
-    (lib.mapAttrsToList
-      (
-        n: c:
-          entry "nixos-${n}" c.pkgs.stdenv.hostPlatform.system
-            "nixosConfigurations.${n}.config.system.build.toplevel"
-      )
-      (f.nixosConfigurations or { }))
-    ++ (lib.mapAttrsToList
-      (
-        n: c:
-          entry "home-${n}" c.pkgs.stdenv.hostPlatform.system
-            "homeConfigurations.${n}.activationPackage"
-      )
-      (f.homeConfigurations or { }));
+    (lib.mapAttrsToList (
+      n: c:
+      entry "nixos-${n}" c.pkgs.stdenv.hostPlatform.system
+        "nixosConfigurations.${n}.config.system.build.toplevel"
+    ) (f.nixosConfigurations or { }))
+    ++ (lib.mapAttrsToList (
+      n: c:
+      entry "home-${n}" c.pkgs.stdenv.hostPlatform.system "homeConfigurations.${n}.activationPackage"
+    ) (f.homeConfigurations or { }));
 
   iso = lib.concatLists (
-    lib.mapAttrsToList
-      (
-        n: c:
-          lib.optional ((c.config.system.build or { }) ? isoImage) (
-            entry (if n == "iso" then "iso" else "iso-${n}") c.pkgs.stdenv.hostPlatform.system
-              "nixosConfigurations.${n}.config.system.build.isoImage"
-          )
+    lib.mapAttrsToList (
+      n: c:
+      lib.optional ((c.config.system.build or { }) ? isoImage) (
+        entry (
+          if n == "iso" then "iso" else "iso-${n}"
+        ) c.pkgs.stdenv.hostPlatform.system "nixosConfigurations.${n}.config.system.build.isoImage"
       )
-      (f.nixosConfigurations or { })
+    ) (f.nixosConfigurations or { })
   );
 }

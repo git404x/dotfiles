@@ -82,7 +82,7 @@
       perSystem =
         { pkgs, ... }:
         {
-          formatter = pkgs.nixpkgs-fmt;
+          formatter = pkgs.nixfmt;
         };
 
       flake = {

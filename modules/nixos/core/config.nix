@@ -22,7 +22,10 @@ in
         "flakes"
       ];
       auto-optimise-store = true;
-      trusted-users = [ "root" "@wheel" ];
+      trusted-users = [
+        "root"
+        "@wheel"
+      ];
 
       # cache
       extra-substituters = [
