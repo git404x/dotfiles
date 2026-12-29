@@ -34,6 +34,7 @@ jobs:
       - name: plan cache targets
         id: plan
         run: |
+          set -euo pipefail
           raw=$(nix eval --json --accept-flake-config --impure --file .github/ci.nix)
           skipped=$(jq -r '.all[] | select(.runner == "") | "- \(.name) (\(.system))"' <<< "$raw")
           if [[ -n "$skipped" ]]; then
@@ -49,7 +50,7 @@ jobs:
           printf 'targets=%s\nhas_targets=%s\n' "$targets" "$has_targets" >> "$GITHUB_OUTPUT"
 
   build:
-    name: cache / ${{ matrix.name }}
+    name: ${{ matrix.name }}
     needs: discover
     if: needs.discover.outputs.has_targets == 'true'
     runs-on: ${{ matrix.runner }}
@@ -72,6 +73,7 @@ jobs:
 
       - name: build closure
         run: |
+          set -euo pipefail
           mkdir -p logs
           if ! nix build --accept-flake-config --no-link --print-out-paths ".#${{ matrix.target }}" >"logs/cache-${{ matrix.name }}.out" 2> >(tee "logs/cache-${{ matrix.name }}.log" >&2); then
             exit 1

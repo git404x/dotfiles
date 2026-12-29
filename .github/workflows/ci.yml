@@ -8,6 +8,15 @@ on:
     branches: [main]
     paths-ignore: ["**/*.md", "docs/**"]
   workflow_dispatch:
+    inputs:
+      run_cache:
+        description: trigger cachix closure build
+        type: boolean
+        default: false
+      run_iso:
+        description: trigger ISO image build and release
+        type: boolean
+        default: false
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -32,47 +41,30 @@ jobs:
 
       - name: validate workflows
         run: |
+          set -euo pipefail
           nix shell nixpkgs#yq-go -c yq -e . .github/actions/nix/action.yml .github/workflows/*.yml >/dev/null
           nix shell nixpkgs#actionlint -c actionlint
 
-      - name: check nix formatting (advisory)
-        continue-on-error: true
+      - name: check nix formatting
         run: |
-          out=$(nix shell nixpkgs#nixpkgs-fmt -c bash -c 'git ls-files -z "*.nix" | xargs -0 nixpkgs-fmt --check' 2>&1) && rc=0 || rc=$?
-          if [[ "$rc" -ne 0 ]]; then
-            echo "::warning title=nix formatting drift::Some .nix files do not match nixpkgs-fmt"
-            {
-              echo "### :warning: Formatting drift (non-blocking)"
-              echo '```'
-              tail -n 40 <<< "$out"
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "- :white_check_mark: Nix formatting clean" >> "$GITHUB_STEP_SUMMARY"
-          fi
+          set -euo pipefail
+          git ls-files -z '*.nix' | xargs -0 nix fmt -- --check
+          echo "- :white_check_mark: Nix formatting clean (nixfmt)" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: check shell scripts (advisory)
-        continue-on-error: true
+      - name: check shell scripts
         run: |
+          set -euo pipefail
           mapfile -t scripts < <(git ls-files '*.sh')
           if [[ "${#scripts[@]}" -eq 0 ]]; then
+            echo "- :white_check_mark: No standalone shell scripts" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          out=$(nix shell nixpkgs#shellcheck -c shellcheck -S warning "${scripts[@]}" 2>&1) && rc=0 || rc=$?
-          if [[ "$rc" -ne 0 ]]; then
-            echo "::warning title=shellcheck warnings::See step summary for shellcheck findings"
-            {
-              echo "### :warning: ShellCheck warnings (non-blocking)"
-              echo '```'
-              tail -n 50 <<< "$out"
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "- :white_check_mark: ShellCheck clean (${#scripts[@]} scripts)" >> "$GITHUB_STEP_SUMMARY"
-          fi
+          nix shell nixpkgs#shellcheck -c shellcheck -S warning "${scripts[@]}"
+          echo "- :white_check_mark: ShellCheck clean (${#scripts[@]} scripts)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: evaluate all hosts and ISOs
         run: |
+          set -euo pipefail
           mkdir -p logs
           raw=$(nix eval --json --accept-flake-config --impure --file .github/ci.nix)
           items=$(jq -c '[.all[], .iso[]] | unique_by(.target)' <<< "$raw")
@@ -118,15 +110,24 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           HEAD_MSG: ${{ github.event.head_commit.message }}
           COMMITS_JSON: ${{ toJSON(github.event.commits) }}
+          INPUT_CACHE: ${{ inputs.run_cache == true }}
+          INPUT_ISO: ${{ inputs.run_iso == true }}
         run: |
+          set -euo pipefail
           run_cache=false
           run_iso=false
-          if [[ "$EVENT_NAME" == "push" ]]; then
-            msgs=$(printf '%s\n' "$HEAD_MSG"; jq -r '.[]?.message // empty' <<< "${COMMITS_JSON:-[]}")
-            if grep -qiF '[cache]' <<< "$msgs"; then
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            [[ "$INPUT_CACHE" == "true" ]] && run_cache=true
+            [[ "$INPUT_ISO" == "true" ]] && run_iso=true
+          elif [[ "$EVENT_NAME" == "push" ]]; then
+            subjects=$({
+              printf '%s\n' "${HEAD_MSG%%$'\n'*}"
+              jq -r '.[]?.message // empty | split("\n")[0]' <<< "${COMMITS_JSON:-[]}"
+            })
+            if grep -qiF '[cache]' <<< "$subjects"; then
               run_cache=true
             fi
-            if grep -qiF '[iso]' <<< "$msgs"; then
+            if grep -qiF '[iso]' <<< "$subjects"; then
               run_iso=true
             fi
           fi

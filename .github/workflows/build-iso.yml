@@ -35,6 +35,7 @@ jobs:
       - name: plan iso targets
         id: plan
         run: |
+          set -euo pipefail
           raw=$(nix eval --json --accept-flake-config --impure --file .github/ci.nix)
           targets=$(jq -c '{ include: [.iso[] | select(.runner != "")] }' <<< "$raw")
           count=$(jq '.include | length' <<< "$targets")
@@ -43,7 +44,7 @@ jobs:
           printf 'targets=%s\nhas_targets=%s\n' "$targets" "$has_targets" >> "$GITHUB_OUTPUT"
 
   build:
-    name: iso / ${{ matrix.name }}
+    name: ${{ matrix.name }}
     needs: discover
     if: needs.discover.outputs.has_targets == 'true'
     runs-on: ${{ matrix.runner }}
@@ -67,6 +68,7 @@ jobs:
       - name: build iso
         id: iso
         run: |
+          set -euo pipefail
           mkdir -p logs
           nix build --accept-flake-config -L ".#${{ matrix.target }}" 2>&1 | tee "logs/iso-${{ matrix.name }}.log"
           iso_path=$(compgen -G "result/iso/*.iso" | head -n 1 || true)
@@ -101,6 +103,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
           releases=$(gh release list --repo "${{ github.repository }}" --limit 50 --json tagName,createdAt)
           to_delete=$(jq -r --argjson keep "${{ env.KEEP_RELEASES }}" 'sort_by(.createdAt) | reverse | .[$keep:][].tagName' <<< "$releases")
           {
