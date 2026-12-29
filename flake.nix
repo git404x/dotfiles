@@ -101,6 +101,7 @@
 
           iso = lib.mkHost {
             extraModules = [
+              inputs.zenix.nixosModules.default
               "${inputs.nixpkgs}/nixos/modules/installer/cd-dvd/installation-cd-minimal.nix"
               "${dotfiles}/hosts/iso/configuration.nix"
             ];
@@ -129,6 +130,7 @@
               if envUser != "" then envUser else "minecraft";
             hostname = "mac-air";
             extraModules = [
+              inputs.zenix.homeModules.default
               "${dotfiles}/hosts/mac-air/home.nix"
             ];
           };

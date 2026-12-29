@@ -48,7 +48,7 @@
     disko
 
     # utils
-    bin.nix-install
+    nix-install
     arch-install-scripts # provides genfstab, arch-chroot
     parted
     testdisk

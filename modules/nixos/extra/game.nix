@@ -22,7 +22,6 @@ in
   # imports
   imports = [
     inputs.nix-minecraft.nixosModules.minecraft-servers
-    "${dotfiles}/pkgs/gamerun/module.nix"
   ];
   nixpkgs.overlays = [ inputs.nix-minecraft.overlay ];
 

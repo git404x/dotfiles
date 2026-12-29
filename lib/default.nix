@@ -6,9 +6,6 @@ let
       inherit system;
       config.allowUnfree = true;
       config.android_sdk.accept_license = true;
-      overlays = [
-        (import "${dotfiles}/pkgs/overlay.nix" { inherit inputs system; })
-      ];
     };
 in
 {
