@@ -1,4 +1,4 @@
-{ pkgs, inputs, ... }:
+{ inputs, ... }:
 let
   pluginRepo = inputs.yazi-plugins;
 in
@@ -6,7 +6,7 @@ in
   programs.yazi = {
 
     enable = true;
-    package = pkgs.yazi;
+    package = null;
     shellWrapperName = "y";
 
     settings = {

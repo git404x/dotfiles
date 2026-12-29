@@ -3,6 +3,7 @@
 {
   programs.qutebrowser = {
     enable = true;
+    package = null;
     settings = {
       # UI
       colors.webpage.preferred_color_scheme = "dark";

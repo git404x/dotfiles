@@ -85,10 +85,7 @@
     stirling-pdf-desktop
     libreoffice-qt
     telegram-desktop
-    brave-origin
     qutebrowser
-    librewolf
-    zen-browser
   ];
 
 }

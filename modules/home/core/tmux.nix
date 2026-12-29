@@ -12,6 +12,7 @@ in
 {
   programs.tmux = {
     enable = true;
+    package = null;
     prefix = "C-a";
     baseIndex = 1;
     mouse = true;
