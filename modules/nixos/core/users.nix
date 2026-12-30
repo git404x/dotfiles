@@ -14,7 +14,6 @@
       "audio"
       "adbusers"
     ];
-    packages = with pkgs; [ ];
   };
 
   # shell

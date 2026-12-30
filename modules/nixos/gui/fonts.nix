@@ -17,19 +17,6 @@
       noto-fonts-color-emoji
     ];
 
-    fontconfig = {
-      enable = true;
-      defaultFonts = {
-        serif = [ "Liberation Serif" ];
-        sansSerif = [
-          "Inter"
-          "Liberation Sans"
-        ];
-        monospace = [ "JetBrainsMono Nerd Font Mono" ];
-        emoji = [ "Noto Color Emoji" ];
-      };
-    };
-
+    fontconfig.enable = true;
   };
-
 }

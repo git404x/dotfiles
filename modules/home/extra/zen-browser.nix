@@ -82,8 +82,7 @@
         "zen.view.experimental-no-window-controls" = true;
         "dom.security.https_only_mode" = true;
         "browser.search.separatePrivateDefault" = false;
-        "network.trr.mode" = 3;
-        "network.trr.uri" = "https://cloudflare-dns.com/dns-query";
+        "network.trr.mode" = 5;
         "extensions.formautofill.creditCards.enabled" = false;
         "signon.rememberSignons" = false;
       };

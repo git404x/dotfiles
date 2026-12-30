@@ -1,17 +1,10 @@
 {
   dotfiles,
-  username,
   config,
   ...
 }:
 {
-  home = {
-    inherit username;
-    homeDirectory = "/home/${username}";
-    stateVersion = "24.05";
-
-    sessionPath = [ "${config.home.homeDirectory}/.local/bin" ];
-  };
+  home.sessionPath = [ "${config.home.homeDirectory}/.local/bin" ];
 
   imports = [
     "${dotfiles}/modules/home/core/shell.nix"
