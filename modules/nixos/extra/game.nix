@@ -130,6 +130,53 @@ in
     smu = "ryzen";
     hooks = true;
     gamescope.enable = true;
+    profiles.presets = {
+      cool = {
+        stapm = 10;
+        fast = 12;
+        slow = 10;
+        vrm = 25;
+        vrmmax = 30;
+        temp = 70;
+        desc = "Quiet & cool low-power operation";
+      };
+      balanced = {
+        stapm = 14;
+        fast = 17;
+        slow = 15;
+        vrm = 30;
+        vrmmax = 40;
+        temp = 80;
+        desc = "Everyday stock baseline (up to 80C)";
+      };
+      performance = {
+        stapm = 17;
+        fast = 21;
+        slow = 18;
+        vrm = 36;
+        vrmmax = 46;
+        temp = 90;
+        desc = "Measured gaming sweet spot (keeps mclk high <90C)";
+      };
+      high = {
+        stapm = 19;
+        fast = 24;
+        slow = 20;
+        vrm = 38;
+        vrmmax = 48;
+        temp = 91;
+        desc = "Higher sustained envelope (up to 91C)";
+      };
+      max = {
+        stapm = 22;
+        fast = 26;
+        slow = 25;
+        vrm = 40;
+        vrmmax = 50;
+        temp = 92;
+        desc = "Post-repaste peak envelope (up to 92C; watch acpitz)";
+      };
+    };
   };
 
   programs.gamemode = {
