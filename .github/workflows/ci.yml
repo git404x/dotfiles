@@ -8,19 +8,10 @@ on:
     branches: [main]
     paths-ignore: ["**/*.md", "docs/**"]
   workflow_dispatch:
-    inputs:
-      run_cache:
-        description: trigger cachix closure build
-        type: boolean
-        default: false
-      run_iso:
-        description: trigger ISO image build and release
-        type: boolean
-        default: false
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -29,9 +20,6 @@ jobs:
   check:
     name: check
     runs-on: ubuntu-latest
-    outputs:
-      run_cache: ${{ steps.triggers.outputs.run_cache }}
-      run_iso: ${{ steps.triggers.outputs.run_iso }}
     steps:
       - name: checkout
         uses: actions/checkout@v7
@@ -39,33 +27,30 @@ jobs:
       - name: setup nix
         uses: ./.github/actions/nix
 
-      - name: validate workflows
+      - name: lint and format check
         run: |
           set -euo pipefail
-          nix shell nixpkgs#yq-go -c yq -e . .github/actions/nix/action.yml .github/workflows/*.yml >/dev/null
-          nix shell nixpkgs#actionlint -c actionlint
-
-      - name: check nix formatting
-        run: |
-          set -euo pipefail
-          git ls-files -z '*.nix' | xargs -0 nix fmt -- --check
-          nix shell nixpkgs#deadnix nixpkgs#statix -c bash -c 'deadnix --fail . && statix check .'
-          echo "- :white_check_mark: Nix formatting and lints clean (nixfmt, deadnix, statix)" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: check shell scripts
-        run: |
-          set -euo pipefail
+          nix fmt -- --ci
+          nix shell \
+            nixpkgs#deadnix \
+            nixpkgs#statix \
+            nixpkgs#yq-go \
+            nixpkgs#actionlint \
+            nixpkgs#shellcheck \
+            -c bash -euo pipefail <<'EOF'
+          deadnix --fail .
+          statix check .
+          yq -e . .github/actions/*/action.yml .github/workflows/*.yml .github/cache.json >/dev/null
+          actionlint
           mapfile -t scripts < <(git ls-files '*.sh')
-          if [[ "${#scripts[@]}" -eq 0 ]]; then
-            echo "- :white_check_mark: No standalone shell scripts" >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          nix shell nixpkgs#shellcheck -c shellcheck -S warning "${scripts[@]}"
-          echo "- :white_check_mark: ShellCheck clean (${#scripts[@]} scripts)" >> "$GITHUB_STEP_SUMMARY"
+          ((${#scripts[@]} == 0)) || shellcheck -S warning "${scripts[@]}"
+          EOF
+          echo "- :white_check_mark: Formatting and lints clean (nixfmt-tree, deadnix, statix, actionlint, shellcheck)" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: evaluate all hosts and ISOs
+      - name: flake check and evaluate targets
         run: |
           set -euo pipefail
+          nix flake check --no-build --all-systems --accept-flake-config --option allow-import-from-derivation false
           mkdir -p logs
           raw=$(nix eval --json --accept-flake-config --impure --file .github/ci.nix)
           items=$(jq -c '[.all[], .iso[]] | unique_by(.target)' <<< "$raw")
@@ -104,52 +89,3 @@ jobs:
           name: fail-eval
           path: logs/
           retention-days: 7
-
-      - name: detect commit triggers
-        id: triggers
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          HEAD_MSG: ${{ github.event.head_commit.message }}
-          COMMITS_JSON: ${{ toJSON(github.event.commits) }}
-          INPUT_CACHE: ${{ inputs.run_cache == true }}
-          INPUT_ISO: ${{ inputs.run_iso == true }}
-        run: |
-          set -euo pipefail
-          run_cache=false
-          run_iso=false
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            [[ "$INPUT_CACHE" == "true" ]] && run_cache=true
-            [[ "$INPUT_ISO" == "true" ]] && run_iso=true
-          elif [[ "$EVENT_NAME" == "push" ]]; then
-            subjects=$({
-              printf '%s\n' "${HEAD_MSG%%$'\n'*}"
-              jq -r '.[]?.message // empty | split("\n")[0]' <<< "${COMMITS_JSON:-[]}"
-            })
-            if grep -qiF '[cache]' <<< "$subjects"; then
-              run_cache=true
-            fi
-            if grep -qiF '[iso]' <<< "$subjects"; then
-              run_iso=true
-            fi
-          fi
-          {
-            echo ""
-            echo "### Downstream Triggers"
-            echo "- \`cache\`: \`${run_cache}\`"
-            echo "- \`iso\`: \`${run_iso}\`"
-          } >> "$GITHUB_STEP_SUMMARY"
-          printf 'run_cache=%s\nrun_iso=%s\n' "$run_cache" "$run_iso" >> "$GITHUB_OUTPUT"
-
-  cache:
-    needs: check
-    if: needs.check.outputs.run_cache == 'true'
-    uses: ./.github/workflows/cache.yml
-    secrets: inherit
-
-  iso:
-    needs: check
-    if: needs.check.outputs.run_iso == 'true'
-    permissions:
-      contents: write
-    uses: ./.github/workflows/build-iso.yml
-    secrets: inherit

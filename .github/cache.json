@@ -1,0 +1,16 @@
+{
+  "systems": [
+    "x86_64-linux"
+  ],
+  "extraSystems": [
+    "aarch64-linux"
+  ],
+  "runners": {
+    "x86_64-linux": "ubuntu-latest",
+    "aarch64-linux": "ubuntu-26.04-arm"
+  },
+  "skipTargets": [
+    "nixos-iso"
+  ],
+  "pushFilter": "(-nixos-system-|-(system(-path|-units|-generators)?|kernel-modules|user-units|user-generators|initrd(-.*)?|etc(-.*)?|unit-.*|X-Restart-Triggers-.*|activation-script|(dry-)?activate|stage-[0-9]+-init\\.sh|home-manager(-(generation|files|path))?|hm-session-vars\\..*|profile|user-environment|fhsenv-(rootfs|profile)|xdg-autostart-entries|dconf-(db|cleanup)|hwdb\\.bin|fc-cache|registry\\.json|nix\\.conf|nixos\\.conf|config\\.(fish|yml|toml)|bashrc|source(-patched)?|debug|devdoc|doc|man|info|vendor(-staging)?)$|-hm[_-]|-(nixos-generated-|stylix-|untitled|base16-|check-link-targets\\.sh$|fromYAML$)|(_|-)fish-completions$|\\.(service|timer|target|pom|module|jar|war|ear|aar|whl|tar(\\.[a-z0-9]+)?|zip|deb|rpm|AppImage|exe|iso)$)"
+}

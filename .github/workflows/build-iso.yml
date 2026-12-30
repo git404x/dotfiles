@@ -1,8 +1,12 @@
 name: build-iso
 
 on:
-  workflow_call:
   workflow_dispatch:
+    inputs:
+      push_cache:
+        description: push ISO closure paths to Cachix (disabled by default)
+        type: boolean
+        default: false
   schedule:
     - cron: "0 0 1 */4 *"
 
@@ -11,11 +15,9 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 env:
-  CACHIX_NAME: git404x-dotfiles
-  PUSH_FILTER: '(-system$|-initrd.*|-etc.*|-unit-.*\.service$|.*_fish-completions$|.*base16.*|.*untitled.*)'
   KEEP_RELEASES: 2
 
 jobs:
@@ -23,8 +25,7 @@ jobs:
     name: discover
     runs-on: ubuntu-latest
     outputs:
-      targets: ${{ steps.plan.outputs.targets }}
-      has_targets: ${{ steps.plan.outputs.has_targets }}
+      plan: ${{ steps.plan.outputs.plan }}
     steps:
       - name: checkout
         uses: actions/checkout@v7
@@ -32,25 +33,41 @@ jobs:
       - name: setup nix
         uses: ./.github/actions/nix
 
+      - name: warn if cachix token missing
+        if: inputs.push_cache == true
+        env:
+          HAS_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN != '' }}
+        run: '[[ "$HAS_TOKEN" == "true" ]] || echo "::warning title=Cachix disabled::CACHIX_AUTH_TOKEN secret is not set on ${{ github.repository }}"'
+
       - name: plan iso targets
         id: plan
         run: |
           set -euo pipefail
           raw=$(nix eval --json --accept-flake-config --impure --file .github/ci.nix)
-          targets=$(jq -c '{ include: [.iso[] | select(.runner != "")] }' <<< "$raw")
-          count=$(jq '.include | length' <<< "$targets")
-          has_targets=$([[ "$count" -gt 0 ]] && echo true || echo false)
-          echo "[ok] discovered ${count} ISO target(s)"
-          printf 'targets=%s\nhas_targets=%s\n' "$targets" "$has_targets" >> "$GITHUB_OUTPUT"
+          plan=$(jq -c '{ cache, pushFilter, include: [.iso[] | select(.runner != "")] }' <<< "$raw")
+          echo "plan=$plan" >> "$GITHUB_OUTPUT"
+          count=$(jq '.include | length' <<< "$plan")
+          cache=$(jq -r '.cache' <<< "$plan")
+          echo "[ok] discovered ${count} ISO target(s) for ${cache}"
+          skipped_arch=$(jq -r '.iso[] | select(.runner == "") | "- \(.name) (\(.system))"' <<< "$raw")
+          if [[ -n "$skipped_arch" ]]; then
+            {
+              echo "### :warning: Skipped unsupported ISO architectures"
+              echo "$skipped_arch"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   build:
     name: ${{ matrix.name }}
     needs: discover
-    if: needs.discover.outputs.has_targets == 'true'
+    permissions:
+      contents: write
+    if: fromJson(needs.discover.outputs.plan).include[0] != null
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
-      matrix: ${{ fromJson(needs.discover.outputs.targets) }}
+      matrix:
+        include: ${{ fromJson(needs.discover.outputs.plan).include }}
     steps:
       - name: checkout
         uses: actions/checkout@v7
@@ -61,9 +78,10 @@ jobs:
       - name: setup cachix
         uses: cachix/cachix-action@v18
         with:
-          name: ${{ env.CACHIX_NAME }}
+          name: ${{ fromJson(needs.discover.outputs.plan).cache }}
           authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
-          pushFilter: ${{ env.PUSH_FILTER }}
+          skipPush: ${{ inputs.push_cache != true }}
+          pushFilter: ${{ fromJson(needs.discover.outputs.plan).pushFilter }}
 
       - name: build iso
         id: iso
@@ -97,6 +115,8 @@ jobs:
   prune:
     name: prune releases
     needs: build
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - name: prune old releases
@@ -105,7 +125,7 @@ jobs:
         run: |
           set -euo pipefail
           releases=$(gh release list --repo "${{ github.repository }}" --limit 50 --json tagName,createdAt)
-          to_delete=$(jq -r --argjson keep "${{ env.KEEP_RELEASES }}" 'sort_by(.createdAt) | reverse | .[$keep:][].tagName' <<< "$releases")
+          to_delete=$(jq -r --argjson keep "${{ env.KEEP_RELEASES }}" '[.[] | select(.tagName | startswith("iso-"))] | sort_by(.createdAt) | reverse | .[$keep:][].tagName' <<< "$releases")
           {
             echo "## ISO Release Retention (keep ${{ env.KEEP_RELEASES }})"
             echo ""

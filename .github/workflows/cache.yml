@@ -1,10 +1,21 @@
 name: cache
 
 on:
-  workflow_call:
-  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["flake.lock"]
   schedule:
     - cron: "0 0 * * 0"
+  workflow_dispatch:
+    inputs:
+      cache_arm64:
+        description: include aarch64-linux (arm64) targets in cache
+        type: boolean
+        default: false
+      cache_all:
+        description: include skipped targets (such as nixos-iso) in cache
+        type: boolean
+        default: false
 
 concurrency:
   group: cache-${{ github.ref }}
@@ -13,17 +24,12 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  CACHIX_NAME: git404x-dotfiles
-  PUSH_FILTER: '(-system$|-initrd.*|-etc.*|-unit-.*\.service$|.*_fish-completions$|.*base16.*|.*untitled.*)'
-
 jobs:
   discover:
     name: discover
     runs-on: ubuntu-latest
     outputs:
-      targets: ${{ steps.plan.outputs.targets }}
-      has_targets: ${{ steps.plan.outputs.has_targets }}
+      plan: ${{ steps.plan.outputs.plan }}
     steps:
       - name: checkout
         uses: actions/checkout@v7
@@ -31,32 +37,60 @@ jobs:
       - name: setup nix
         uses: ./.github/actions/nix
 
+      - name: warn if cachix token missing
+        env:
+          HAS_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN != '' }}
+        run: '[[ "$HAS_TOKEN" == "true" ]] || echo "::warning title=Cachix disabled::CACHIX_AUTH_TOKEN secret is not set on ${{ github.repository }}"'
+
       - name: plan cache targets
         id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+          COMMITS_JSON: ${{ toJSON(github.event.commits) }}
+          INPUT_CACHE_ARM64: ${{ inputs.cache_arm64 == true }}
+          INPUT_CACHE_ALL: ${{ inputs.cache_all == true }}
         run: |
           set -euo pipefail
-          raw=$(nix eval --json --accept-flake-config --impure --file .github/ci.nix)
-          skipped=$(jq -r '.all[] | select(.runner == "") | "- \(.name) (\(.system))"' <<< "$raw")
-          if [[ -n "$skipped" ]]; then
-            {
-              echo "### :warning: Skipped unsupported architectures"
-              echo "$skipped"
-            } >> "$GITHUB_STEP_SUMMARY"
-          fi
-          targets=$(jq -c '{ include: [.all[] | select(.runner != "")] }' <<< "$raw")
-          count=$(jq '.include | length' <<< "$targets")
-          has_targets=$([[ "$count" -gt 0 ]] && echo true || echo false)
-          echo "[ok] discovered ${count} cache target(s)"
-          printf 'targets=%s\nhas_targets=%s\n' "$targets" "$has_targets" >> "$GITHUB_OUTPUT"
+          subjects=""
+          [[ "$EVENT_NAME" != "push" ]] || subjects=$(printf '%s\n' "${HEAD_MSG%%$'\n'*}"; jq -r '.[]?.message // empty | split("\n")[0]' <<< "${COMMITS_JSON:-[]}")
+          arm64=$([[ "$INPUT_CACHE_ARM64" == "true" ]] || grep -qiF '[cache-arm64]' <<< "$subjects" && echo true || echo false)
+          all=$([[ "$INPUT_CACHE_ALL" == "true" ]] || grep -qiF '[cache-all]' <<< "$subjects" && echo true || echo false)
+          raw=$(CI_CACHE_ARM64="$arm64" CI_CACHE_ALL="$all" nix eval --json --accept-flake-config --impure --file .github/ci.nix)
+          plan=$(jq -c '{ cache, pushFilter, include: [.all[] | select(.runner != "" and .cache == true)] }' <<< "$raw")
+          echo "plan=$plan" >> "$GITHUB_OUTPUT"
+          count=$(jq '.include | length' <<< "$plan")
+          cache=$(jq -r '.cache' <<< "$plan")
+          echo "[ok] discovered ${count} cache target(s) for ${cache} (arm64=${arm64}, all=${all})"
+          skipped_arch=$(jq -r '.all[] | select(.runner == "") | "- \(.name) (\(.system))"' <<< "$raw")
+          skipped_policy=$(jq -r '.all[] | select(.runner != "" and .cache != true) | "- \(.name) (\(.system))"' <<< "$raw")
+          {
+            echo "### Cachix Policy (arm64=\`$arm64\`, all=\`$all\`)"
+            if [[ "$count" -gt 0 ]]; then
+              echo "**Push enabled:**"
+              jq -r '.include[] | "- \(.name) (\(.system))"' <<< "$plan"
+            fi
+            if [[ -n "$skipped_arch" ]]; then
+              echo ""
+              echo "#### :warning: Skipped unsupported architectures"
+              echo "$skipped_arch"
+            fi
+            if [[ -n "$skipped_policy" ]]; then
+              echo ""
+              echo "#### :information_source: Skipped by cache policy (toggle via inputs)"
+              echo "$skipped_policy"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
   build:
     name: ${{ matrix.name }}
     needs: discover
-    if: needs.discover.outputs.has_targets == 'true'
+    if: fromJson(needs.discover.outputs.plan).include[0] != null
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
-      matrix: ${{ fromJson(needs.discover.outputs.targets) }}
+      matrix:
+        include: ${{ fromJson(needs.discover.outputs.plan).include }}
     steps:
       - name: checkout
         uses: actions/checkout@v7
@@ -67,17 +101,16 @@ jobs:
       - name: setup cachix
         uses: cachix/cachix-action@v18
         with:
-          name: ${{ env.CACHIX_NAME }}
+          name: ${{ fromJson(needs.discover.outputs.plan).cache }}
           authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
-          pushFilter: ${{ env.PUSH_FILTER }}
+          pushFilter: ${{ fromJson(needs.discover.outputs.plan).pushFilter }}
 
       - name: build closure
         run: |
           set -euo pipefail
           mkdir -p logs
-          if ! nix build --accept-flake-config --no-link --print-out-paths ".#${{ matrix.target }}" >"logs/cache-${{ matrix.name }}.out" 2> >(tee "logs/cache-${{ matrix.name }}.log" >&2); then
-            exit 1
-          fi
+          nix build --accept-flake-config --no-link --print-out-paths ".#${{ matrix.target }}" \
+            >"logs/cache-${{ matrix.name }}.out" 2> >(tee "logs/cache-${{ matrix.name }}.log" >&2)
           out=$(cat "logs/cache-${{ matrix.name }}.out")
           echo "### :white_check_mark: \`${{ matrix.name }}\` (${{ matrix.system }})" >> "$GITHUB_STEP_SUMMARY"
           echo "- \`${out}\`" >> "$GITHUB_STEP_SUMMARY"
