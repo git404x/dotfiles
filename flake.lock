@@ -1084,11 +1084,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798622715,
-        "narHash": "sha256-uVEst+ifkwrn4fsOu+bkJDW3aHULZqa1klfD1N2Kq6I=",
+        "lastModified": 1798645783,
+        "narHash": "sha256-cWbbc0PIhrL6Q1LmYTQYdErMuBnEbm7lrmzMRbZBoFY=",
         "owner": "git404x",
         "repo": "zenix",
-        "rev": "7d1441fe20d5fe8caaf64450dff23753355f6b78",
+        "rev": "e28d7b9caa9b8ce384852fa47deed705eb8c409e",
         "type": "github"
       },
       "original": {
