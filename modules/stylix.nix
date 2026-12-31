@@ -4,7 +4,6 @@
   stylix = {
     enable = true;
     autoEnable = true;
-    enableReleaseChecks = false;
 
     # Gruvbox Dark tuned for 1366x768 TN panel: deep charcoal base without
     # pure-#000000 crushing, clear surface separation, warm muted accents
