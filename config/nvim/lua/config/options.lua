@@ -21,6 +21,7 @@ opt.shiftwidth = 2 -- 2 spaces for indent width
 opt.expandtab = true -- expand tab to spaces
 opt.autoindent = true -- copy indent from current line when starting new one
 opt.smartindent = true -- automatic indentation of code
+vim.g.python_recommended_style = 0 -- preserve 2-space indent in Python
 
 -- line wrapping
 opt.wrap = true -- soft wrap
@@ -50,3 +51,6 @@ opt.writebackup = false
 -- Highlight search
 opt.hlsearch = true
 opt.incsearch = true
+
+-- Project-local config (.nvim.lua, gated by :trust SHA-256 verification)
+opt.exrc = true
