@@ -46,9 +46,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    nixium = {
-      url = "github:git404x/nixium";
-      flake = false;
+    craftix = {
+      url = "github:git404x/craftix";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nix-minecraft.follows = "nix-minecraft";
     };
 
     zenix = {

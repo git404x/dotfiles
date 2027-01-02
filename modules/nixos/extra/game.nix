@@ -10,10 +10,7 @@ let
     minRam = "1024M";
     maxRam = "2048M";
   };
-  packMods = pkgs.fetchPackwizModpack {
-    url = "file://${inputs.nixium}/server/pack.toml";
-    packHash = (builtins.fromJSON (builtins.readFile "${inputs.nixium}/versions.json")).server.hash;
-  };
+  packMods = pkgs.craftix.server;
 in
 {
 
@@ -21,7 +18,7 @@ in
   imports = [
     inputs.nix-minecraft.nixosModules.minecraft-servers
   ];
-  nixpkgs.overlays = [ inputs.nix-minecraft.overlay ];
+  nixpkgs.overlays = [ inputs.craftix.overlays.default ];
 
   # networking
   networking.firewall = {

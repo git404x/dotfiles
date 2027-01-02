@@ -126,6 +126,29 @@
         "type": "github"
       }
     },
+    "craftix": {
+      "inputs": {
+        "nix-minecraft": [
+          "nix-minecraft"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798908629,
+        "narHash": "sha256-NEBsis4956s0cPHkEBAoQuq150LckHOmtHBieGj3gCI=",
+        "owner": "git404x",
+        "repo": "craftix",
+        "rev": "771253e7976a608233f1d9e9afceaa3ef1958542",
+        "type": "github"
+      },
+      "original": {
+        "owner": "git404x",
+        "repo": "craftix",
+        "type": "github"
+      }
+    },
     "firefox-gnome-theme": {
       "flake": false,
       "locked": {
@@ -707,22 +730,6 @@
         "type": "github"
       }
     },
-    "nixium": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1797522736,
-        "narHash": "sha256-98E32IX4YNEJ4yGqu079qTSjyqB0r84r1MAXJ6dK3TI=",
-        "owner": "git404x",
-        "repo": "nixium",
-        "rev": "67391ae592ad5a76da3d281529048f6b0b19059b",
-        "type": "github"
-      },
-      "original": {
-        "owner": "git404x",
-        "repo": "nixium",
-        "type": "github"
-      }
-    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1797460341,
@@ -853,12 +860,12 @@
     "root": {
       "inputs": {
         "chaotic": "chaotic",
+        "craftix": "craftix",
         "flake-parts": "flake-parts",
         "home-manager": "home-manager_2",
         "hyprland": "hyprland",
         "nix-flatpak": "nix-flatpak",
         "nix-minecraft": "nix-minecraft",
-        "nixium": "nixium",
         "nixpkgs": "nixpkgs_3",
         "programs-db": "programs-db",
         "stylix": "stylix",

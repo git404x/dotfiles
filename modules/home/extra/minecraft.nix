@@ -18,13 +18,10 @@ let
   serviceName = "minecraft-server-${serverName}";
 
   jre = pkgs.openjdk25_headless;
-  mc-pkgs = pkgs.extend inputs.nix-minecraft.overlay;
+  mc-pkgs = pkgs.extend inputs.craftix.overlays.default;
   serverPkg = mc-pkgs.fabricServers.fabric-26_1_2.override { jre_headless = jre; };
 
-  packMods = mc-pkgs.fetchPackwizModpack {
-    url = "file://${inputs.nixium}/server/pack.toml";
-    packHash = (builtins.fromJSON (builtins.readFile "${inputs.nixium}/versions.json")).server.hash;
-  };
+  packMods = mc-pkgs.craftix.server;
 
   propertiesFormat = pkgs.formats.keyValue { };
   serverProperties = propertiesFormat.generate "${serverName}-server.properties" {
