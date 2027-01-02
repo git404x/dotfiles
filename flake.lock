@@ -136,11 +136,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798908629,
-        "narHash": "sha256-NEBsis4956s0cPHkEBAoQuq150LckHOmtHBieGj3gCI=",
+        "lastModified": 1798910769,
+        "narHash": "sha256-qt6ToFzT4N2vwrCt0bGD0VNLIKvt1FqYyMArFrbw+HY=",
         "owner": "git404x",
         "repo": "craftix",
-        "rev": "771253e7976a608233f1d9e9afceaa3ef1958542",
+        "rev": "218085e6a71010d254420232c96c96982d084eeb",
         "type": "github"
       },
       "original": {
