@@ -172,6 +172,10 @@ in
           workspace_back_and_forth = true;
           hide_special_on_workspace_change = true;
         };
+
+        render = {
+          direct_scanout = 2;
+        };
       };
 
       curve = [
@@ -705,6 +709,11 @@ in
       window_rule =
         let
           browserPattern = "(firefox|librewolf|zen|zen-beta|zen-twilight|chromium|chromium-browser|brave-browser|brave-origin|brave-.*|org\\.qutebrowser\\.qutebrowser)";
+          mediaPattern = "(.*mpv.*|.*imv.*|.*vlc.*|org\\.gnome\\.Loupe)";
+          launcherPattern = "(steam|com\\.heroicgameslauncher\\.hgl|heroic|lutris|net\\.lutris\\.Lutris|bottles|com\\.usebottles\\.bottles|org\\.prismlauncher\\.PrismLauncher|PrismLauncher)";
+          desktopAppPattern = "(foot|footclient|kitty|alacritty|wezterm|org\\.wezfurlong\\.wezterm|nvim|code|codium|VSCodium|obsidian|org\\.pwmt\\.zathura|org\\.kde\\.okular|libreoffice.*|ONLYOFFICE.*|gimp.*|kdenlive|obs|com\\.obsproject\\.Studio|org\\.telegram\\.desktop|org\\.gnome\\.Nautilus|nautilus)";
+          nonGamePattern = "(${browserPattern}|${mediaPattern}|${launcherPattern}|${desktopAppPattern}|)";
+          gamePattern = "(steam_app_.*|gamescope|.*\\.(exe|EXE)|Minecraft.*|retroarch|pcsx2-qt|ppsspp|PPSSPP.*|dolphin-emu|Cemu|org\\.azahar_emu\\.Azahar|mGBA|moonlight|love|ruffle|rs\\.ruffle\\.Ruffle|flashplayer.*|UnityPlayer.*|Godot.*|godot.*)";
         in
         [
           {
@@ -797,7 +806,7 @@ in
           }
           {
             name = "MediaPlayers";
-            match.class = "^(.*mpv.*|.*imv.*|.*vlc.*|org.gnome.Loupe)$";
+            match.class = "^${mediaPattern}$";
             float = true;
             center = true;
             opaque = true;
@@ -812,12 +821,35 @@ in
             maximize = true;
             opaque = true;
             no_blur = true;
+          }
+          {
+            name = "GameLaunchers";
+            match.class = "^${launcherPattern}$";
+            opaque = true;
+            no_blur = true;
+          }
+          {
+            name = "Games";
+            match.class = "^${gamePattern}$";
+            opaque = true;
+            no_blur = true;
             content = "game";
             immediate = true;
           }
           {
-            name = "Games";
-            match.class = "^(steam_app_.*|gamescope)$";
+            name = "GamesTagged";
+            match.xdg_tag = "^(game|.*-game)$";
+            opaque = true;
+            no_blur = true;
+            content = "game";
+            immediate = true;
+          }
+          {
+            name = "GamesFullscreen";
+            match = {
+              fullscreen = true;
+              class = "negative:^${nonGamePattern}$";
+            };
             opaque = true;
             no_blur = true;
             content = "game";

@@ -41,7 +41,7 @@
       histogram = false;
 
       # Others
-      fps_limit = 60;
+      fps_limit = "0,60";
     };
   };
 }
